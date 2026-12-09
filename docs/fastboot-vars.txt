@@ -1,0 +1,59 @@
+(bootloader) 	max-download-size: 0x8000000
+(bootloader) 	partition-size:flashinfo: 1000000
+(bootloader) 	partition-type:flashinfo: ext4
+(bootloader) 	partition-size:userdata: 32000000
+(bootloader) 	partition-type:userdata: ext4
+(bootloader) 	partition-size:miscdata: 1000000
+(bootloader) 	partition-type:miscdata: ext4
+(bootloader) 	partition-size:cache: 26000000
+(bootloader) 	partition-type:cache: ext4
+(bootloader) 	partition-size:system: 3d000000
+(bootloader) 	partition-type:system: ext4
+(bootloader) 	partition-size:metadata: 2100000
+(bootloader) 	partition-type:metadata: raw data
+(bootloader) 	partition-size:dkb: 200000
+(bootloader) 	partition-type:dkb: raw data
+(bootloader) 	partition-size:kb: 200000
+(bootloader) 	partition-type:kb: raw data
+(bootloader) 	partition-size:tee2: 500000
+(bootloader) 	partition-type:tee2: raw data
+(bootloader) 	partition-size:tee1: 500000
+(bootloader) 	partition-type:tee1: raw data
+(bootloader) 	partition-size:frp: 100000
+(bootloader) 	partition-type:frp: raw data
+(bootloader) 	partition-size:expdb: a00000
+(bootloader) 	partition-type:expdb: raw data
+(bootloader) 	partition-size:vendor: a000000
+(bootloader) 	partition-type:vendor: raw data
+(bootloader) 	partition-size:odmdtbo: 1000000
+(bootloader) 	partition-type:odmdtbo: raw data
+(bootloader) 	partition-size:logo: 800000
+(bootloader) 	partition-type:logo: raw data
+(bootloader) 	partition-size:para: 80000
+(bootloader) 	partition-type:para: raw data
+(bootloader) 	partition-size:recovery: 1000000
+(bootloader) 	partition-type:recovery: raw data
+(bootloader) 	partition-size:boot: 1000000
+(bootloader) 	partition-type:boot: raw data
+(bootloader) 	partition-size:lk2: 60000
+(bootloader) 	partition-type:lk2: raw data
+(bootloader) 	partition-size:lk: 60000
+(bootloader) 	partition-type:lk: raw data
+(bootloader) 	partition-size:seccfg: 40000
+(bootloader) 	partition-type:seccfg: raw data
+(bootloader) 	partition-size:nvram: 500000
+(bootloader) 	partition-type:nvram: raw data
+(bootloader) 	partition-size:proinfo: 300000
+(bootloader) 	partition-type:proinfo: raw data
+(bootloader) 	partition-size:preloader: 40000
+(bootloader) 	partition-type:preloader: raw data
+(bootloader) 	off-mode-charge: 1
+(bootloader) 	warranty: yes
+(bootloader) 	unlocked: no
+(bootloader) 	secure: yes
+(bootloader) 	kernel: lk
+(bootloader) 	product: AILABS_S1L
+(bootloader) 	version-preloader: 0.1.00
+(bootloader) 	version: 0.5
+all: Done!!
+Finished. Total time: 0.009s

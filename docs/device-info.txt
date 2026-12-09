@@ -1,0 +1,84 @@
+=== Memory & Storage ===
+		total        used        free      shared     buffers
+Mem:             986M        957M         29M        1.8M         22M
+-/+ buffers/cache:           934M         51M
+Swap:            394M         44M        350M
+Filesystem            Size  Used Avail Use% Mounted on
+/dev/block/mmcblk0p22 1.7G  1.1G  485M  72% /data
+/dev/block/dm-0       931M  913M  1.4M  100% /system
+=== All Packages ===
+package:android
+package:android.auto_generated_rro__
+package:android.ext.services
+package:android.ext.shared
+package:cn.cmvideo.car.play
+package:cn.richinfo.manager
+package:com.ailabs.emode
+package:com.ailabs.youku.iot
+package:com.alibaba.ailabs.ar.monitor
+package:com.alibaba.ailabs.game.center
+package:com.alibaba.ailabs.genie.aicare
+package:com.alibaba.ailabs.genie.albums
+package:com.alibaba.ailabs.genie.browser
+package:com.alibaba.ailabs.genie.camera
+package:com.alibaba.ailabs.genie.children
+package:com.alibaba.ailabs.genie.cook
+package:com.alibaba.ailabs.genie.custom.rtc
+package:com.alibaba.ailabs.genie.guide
+package:com.alibaba.ailabs.genie.intermediary
+package:com.alibaba.ailabs.genie.iot
+package:com.alibaba.ailabs.genie.launcher
+package:com.alibaba.ailabs.genie.osupdate
+package:com.alibaba.ailabs.genie.rtc
+package:com.alibaba.ailabs.genie.screensaver
+package:com.alibaba.ailabs.genie.smartapp
+package:com.alibaba.genie.waft
+package:com.alibaba.tvtaobao
+package:com.aligenie.ags
+package:com.alipay.arome.app
+package:com.alira.info
+package:com.aliyun.iotx.linkvisual
+package:com.aliyun.uuid
+package:com.android.bluetooth
+package:com.android.bluetoothmidiservice
+package:com.android.captiveportallogin
+package:com.android.certinstaller
+package:com.android.companiondevicemanager
+package:com.android.defcontainer
+package:com.android.externalstorage
+package:com.android.inputdevices
+package:com.android.keychain
+package:com.android.location.fused
+package:com.android.mtp
+package:com.android.packageinstaller
+package:com.android.pacprocessor
+package:com.android.providers.calendar
+package:com.android.providers.contacts
+package:com.android.providers.downloads
+package:com.android.providers.media
+package:com.android.providers.settings
+package:com.android.providers.userdictionary
+package:com.android.proxyhandler
+package:com.android.settings
+package:com.android.shell
+package:com.android.statementservice
+package:com.android.storagemanager
+package:com.android.systemui
+package:com.android.vpndialogs
+package:com.android.webview
+package:com.cmgame.gamehalltv
+package:com.google.android.inputmethod.pinyin
+package:com.ktcp.aiagent
+package:com.mediatek
+package:com.mediatek.thermalmanager
+package:com.qiyi.video.speaker
+package:com.smile.gifmaker
+package:com.ss.android.ugc.aweme
+package:com.xueersi.ott.tmallyxdp
+package:com.youku.iot
+package:com.youkuchild.android
+package:com.yunos
+package:com.yunos.tv.provision
+=== Current Top Activity / Launcher ===
+  mCurrentFocus=Window{a625bf u0 com.alibaba.ailabs.genie.smartapp}
+  mFocusedApp=AppWindowToken{76f918c token=Token{d3bdf60 ActivityRecord{783e763 u0 com.alibaba.ailabs.genie.launcher/.activity.AdultHomeActivity t2}}}

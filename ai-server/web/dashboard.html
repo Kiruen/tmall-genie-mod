@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>GenieHome Bento Dashboard</title>
+  <style>
+    :root {
+      --bg1: #060a14;
+      --bg2: #0f172a;
+      --card: rgba(22, 31, 48, 0.82);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+      --green: #10b981;
+      --rose: #f43f5e;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 85% 15%, #172554 0%, var(--bg1) 55%);
+      color: var(--text);
+    }
+    .grid {
+      display: flex; flex-direction: column;
+      height: 100%; padding: 12px; gap: 10px;
+    }
+    .row-top { display: flex; flex: 1.55; gap: 10px; min-height: 0; }
+    .row-bot { display: flex; flex: 1; gap: 10px; min-height: 0; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      overflow: hidden;
+    }
+    .card-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 13px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;
+    }
+    .badge {
+      font-size: 11px; padding: 2px 8px; border-radius: 999px;
+      background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.4);
+      color: #93c5fd; white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis;
+    }
+    .badge.green { background: rgba(16,185,129,0.18); border-color: rgba(16,185,129,0.45); color: #6ee7b7; }
+    .badge.amber { background: rgba(245,158,11,0.18); border-color: rgba(245,158,11,0.45); color: #fde68a; }
+
+    /* Clock & System Card */
+    .c-clock { flex: 1.35; }
+    .clock-main { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
+    .clock-hm { font-size: 62px; font-weight: 300; line-height: 1; letter-spacing: -2px; color: #ffffff; }
+    .clock-sec { font-size: 22px; font-weight: 300; color: #64748b; }
+    .clock-date { font-size: 14px; color: var(--muted); margin-top: 2px; }
+
+    .info-pill {
+      margin-top: 5px; font-size: 12px; color: #bfdbfe;
+      background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.28);
+      border-radius: 9px; padding: 4px 8px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+    }
+    .news-pill {
+      margin-top: 5px; font-size: 12px; color: #fde68a;
+      background: rgba(245,158,11,0.11); border: 1px solid rgba(245,158,11,0.28);
+      border-radius: 9px; padding: 4px 8px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+    }
+    .hw-grid {
+      margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px;
+    }
+    .hw-chip {
+      width: calc(33.333% - 3px);
+      background: rgba(15, 23, 42, 0.58); border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 7px; padding: 3px 4px; font-size: 10.5px; color: #cbd5e1;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+    }
+
+    /* Fullscreen Glass Modal for Weather / News / Gallery */
+    .modal-bg {
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 80;
+      background: rgba(4, 8, 18, 0.86); display: none;
+      align-items: center; justify-content: center; padding: 18px;
+    }
+    .modal-bg.show { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 860px; max-height: 92%;
+      background: #0f172a; border: 1px solid rgba(96, 165, 250, 0.4);
+      border-radius: 18px; padding: 16px 18px;
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+    }
+    .modal-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 16px; font-weight: 700; color: #f8fafc;
+      padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    .modal-body {
+      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding-top: 12px; font-size: 14px; line-height: 1.55; color: #e2e8f0;
+    }
+    .gal-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+    .gal-item {
+      width: calc(25% - 8px); background: rgba(30,41,59,0.7);
+      border: 1px solid var(--border); border-radius: 10px; padding: 6px;
+    }
+    .gal-item img { width: 100%; height: 108px; object-fit: cover; border-radius: 7px; display: block; }
+
+    .sys-bars { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .bar-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+    .bar-lbl { width: 52px; flex-shrink: 0; }
+    .bar-track { flex: 1; height: 7px; border-radius: 999px; background: rgba(148,163,184,0.16); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--blue), var(--purple)); width: 0%; transition: width 0.3s; }
+    .bar-val { width: 68px; text-align: right; color: #e2e8f0; font-size: 12px; flex-shrink: 0; }
+
+    .vol-row { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; gap: 6px; }
+    .mini-btn {
+      background: rgba(51, 65, 85, 0.8); border: 1px solid var(--border); color: #fff;
+      border-radius: 10px; padding: 5px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .mini-btn:active { opacity: 0.7; }
+
+    /* AI Card */
+    .c-ai { flex: 1.15; }
+    .toggle-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .t-pill {
+      flex: 1; text-align: center; padding: 7px 6px; border-radius: 10px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+      background: rgba(51,65,85,0.55); border: 1px solid var(--border); color: var(--muted);
+    }
+    .t-pill.on { background: rgba(59,130,246,0.24); border-color: var(--blue); color: #bfdbfe; }
+    .chat-wrap {
+      position: relative; flex: 1; min-height: 0;
+      border-radius: 12px; overflow: hidden;
+      background: rgba(11, 17, 32, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .chat-scroll {
+      height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 18px 10px 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .chat-scroll::-webkit-scrollbar { width: 0; height: 0; }
+    .fade-top {
+      pointer-events: none; position: absolute; top: 0; left: 0; right: 0; height: 26px; z-index: 2;
+      background: linear-gradient(to bottom, rgba(16, 24, 40, 0.96), rgba(16, 24, 40, 0));
+    }
+    .fade-bot {
+      pointer-events: none; position: absolute; bottom: 0; left: 0; right: 0; height: 14px; z-index: 2;
+      background: linear-gradient(to top, rgba(16, 24, 40, 0.85), rgba(16, 24, 40, 0));
+    }
+    .c-item {
+      padding: 7px 9px; border-radius: 10px;
+      background: rgba(30, 41, 59, 0.32);
+      border: 1px solid rgba(148, 163, 184, 0.08);
+      opacity: 0.45; transition: opacity 0.2s;
+    }
+    .c-item.latest {
+      opacity: 1;
+      background: rgba(30, 58, 138, 0.28);
+      border: 1px solid rgba(96, 165, 250, 0.48);
+      box-shadow: 0 2px 12px rgba(59, 130, 246, 0.18);
+    }
+    .c-q { font-size: 12px; color: #93c5fd; margin-bottom: 3px; }
+    .c-a { font-size: 13px; color: #f1f5f9; line-height: 1.38; word-break: break-word; }
+    .c-item.latest .c-q { font-size: 12px; font-weight: 700; color: #bfdbfe; }
+    .c-item.latest .c-a { font-size: 14px; font-weight: 500; color: #ffffff; }
+
+    /* Right Column: Compact Media + Memory Notes */
+    .col-right { flex: 0.95; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .c-media { flex: 0.92; padding: 10px 12px; }
+    .c-mem { flex: 1.08; padding: 10px 12px; }
+    .media-title {
+      font-size: 13px; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .media-pkg { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .media-ctrls { display: flex; gap: 6px; margin-top: 6px; }
+    .m-btn {
+      flex: 1; padding: 7px 0; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.9); color: #fff; font-size: 15px; cursor: pointer; text-align: center;
+    }
+    .m-btn.play { background: linear-gradient(135deg, var(--rose), #fb7185); border-color: transparent; }
+    .m-btn:active { opacity: 0.75; }
+    .mem-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; flex: 1; font-size: 12px; color: #cbd5e1; }
+    .mem-item { background: rgba(15,23,42,0.65); border: 1px solid rgba(148,163,184,0.1); border-radius: 8px; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Bottom Left: Photo Slideshow & Diet Pill */
+    .c-diet { flex: 0.95; padding: 10px 12px; }
+    .photo-box {
+      position: relative; flex: 1; min-height: 0; border-radius: 10px; overflow: hidden;
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148,163,184,0.16);
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter 0.25s; }
+    .photo-box.privacy img { filter: blur(22px) brightness(0.42); transform: scale(1.08); }
+    .photo-glass {
+      position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 4;
+      background: rgba(15, 23, 42, 0.45);
+      display: none; align-items: center; justify-content: center; flex-direction: column; gap: 4px;
+      color: #e2e8f0; font-size: 12px; font-weight: 600;
+    }
+    .photo-box.privacy .photo-glass { display: flex; }
+    .gal-ctrl {
+      padding: 1px 6px; border-radius: 6px; font-size: 11px; cursor: pointer;
+      background: rgba(30,41,59,0.85); border: 1px solid var(--border); color: #cbd5e1;
+    }
+    .gal-ctrl.on { background: rgba(59,130,246,0.28); border-color: var(--blue); color: #bfdbfe; }
+    .photo-cap {
+      position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px;
+      background: linear-gradient(to top, rgba(2,6,23,0.92), rgba(2,6,23,0));
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: #e2e8f0;
+    }
+    .photo-nav {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 24px; height: 24px; border-radius: 999px;
+      background: rgba(15,23,42,0.68); border: 1px solid rgba(255,255,255,0.2);
+      color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; z-index: 3;
+    }
+    .photo-nav.prev { left: 5px; }
+    .photo-nav.next { right: 5px; }
+    .photo-empty { font-size: 12px; color: var(--muted); text-align: center; padding: 8px; }
+
+    /* Bottom Right: Quick Launchers (2x6 = 12 compact items) */
+    .c-dock { flex: 2.15; }
+    .dock-grid { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; align-content: stretch; }
+    .dock-item {
+      width: calc(16.666% - 5px);
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      cursor: pointer; padding: 5px 2px; transition: transform 0.12s, border-color 0.15s;
+    }
+    .dock-item:active { background: rgba(59,130,246,0.28); border-color: var(--blue); }
+    .dock-item.dragging { transform: scale(1.08); border-color: #60a5fa; background: rgba(59,130,246,0.36); z-index: 5; }
+    .dock-item.drag-over { border-color: #fbbf24; background: rgba(245,158,11,0.24); }
+    .dock-ico { font-size: 17px; line-height: 1; pointer-events: none; }
+    .dock-txt { font-size: 11px; font-weight: 600; color: #e2e8f0; white-space: nowrap; pointer-events: none; }
+
+    #toast {
+      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95); border: 1px solid var(--blue);
+      color: #fff; padding: 6px 14px; border-radius: 999px; font-size: 13px;
+      display: none; z-index: 99;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast"></div>
+  <div id="modalBg" class="modal-bg" onclick="if(event.target===this)closeModal()">
+    <div class="modal-card">
+      <div class="modal-hd">
+        <span id="modalTitle">详情</span>
+        <div style="display:flex;gap:8px;">
+          <button id="modalActionBtn" class="mini-btn" style="display:none;background:#2563eb;border-color:#60a5fa;"></button>
+          <button class="mini-btn" onclick="closeModal()">✕ 关闭</button>
+        </div>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="row-top">
+      <!-- Clock + System Metrics -->
+      <div class="card c-clock">
+        <div>
+          <div class="card-hd">
+            <span>🕒 桌面时钟 & 系统监控</span>
+            <span id="lanBadge" class="badge green">在线</span>
+          </div>
+          <div class="clock-main">
+            <span id="hm" class="clock-hm">--:--</span>
+            <span id="sec" class="clock-sec">:--</span>
+          </div>
+          <div id="dateStr" class="clock-date">加载中...</div>
+          <div id="weatherBar" class="info-pill" onclick="openWeatherModal()">🌤️ 天气加载中... (点看3天预报)</div>
+          <div id="newsBar" class="news-pill" onclick="openNewsModal()">📰 热点新闻加载中...</div>
+          <div id="hwStrip" class="hw-grid">
+            <span id="hwWifi" class="hw-chip">📶 --</span>
+            <span id="hwBri" class="hw-chip">☀️ --</span>
+            <span id="hwUp" class="hw-chip">⏱ --</span>
+            <span id="hwKcal" class="hw-chip" onclick="openConsole()" style="cursor:pointer;">🥗 0 kcal</span>
+            <span id="hwVp" class="hw-chip" onclick="openConsole('#speaker')" style="cursor:pointer;">🎙 声纹 0</span>
+            <span id="hwChat" class="hw-chip" onclick="openConsole()" style="cursor:pointer;">💬 对话 0</span>
+          </div>
+        </div>
+        <div class="sys-bars">
+          <div class="bar-row">
+            <span class="bar-lbl">内存 RAM</span>
+            <div class="bar-track"><div id="ramFill" class="bar-fill"></div></div>
+            <span id="ramVal" class="bar-val">--</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-lbl">存储空间</span>
+            <div class="bar-track"><div id="diskFill" class="bar-fill" style="background:linear-gradient(90deg,#10b981,#3b82f6);"></div></div>
+            <span id="diskVal" class="bar-val">--</span>
+          </div>
+          <div class="vol-row">
+            <span style="font-size:12px;color:var(--muted);">🔊 音量 <b id="volVal" style="color:#fff;">--</b>/100</span>
+            <div style="display:flex;gap:6px;">
+              <button class="mini-btn" onclick="stepVol(-10)">－</button>
+              <button class="mini-btn" onclick="stepVol(10)">＋</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Assistant Dashboard -->
+      <div class="card c-ai">
+        <div class="card-hd">
+          <span>🤖 AI 助手状态</span>
+          <span id="modelBadge" class="badge">加载中</span>
+        </div>
+        <div class="toggle-row">
+          <div id="btnIn" class="t-pill" onclick="toggleIntercept('input')">🎙 拦截输入</div>
+          <div id="btnOut" class="t-pill" onclick="toggleIntercept('output')">🔇 拦截输出</div>
+        </div>
+        <div class="chat-wrap">
+          <div class="fade-top"></div>
+          <div id="chatScroll" class="chat-scroll">
+            <div class="c-item latest">
+              <div class="c-q">喊“天猫精灵”开始对话</div>
+              <div class="c-a">已就绪 · 支持多轮记忆、工具调用、声纹识别与拍照视觉</div>
+            </div>
+          </div>
+          <div class="fade-bot"></div>
+        </div>
+      </div>
+
+      <!-- Right Column: Compact Media + Memory Notes -->
+      <div class="col-right">
+        <div class="card c-media">
+          <div class="card-hd" style="margin-bottom:3px;">
+            <span>🎵 媒体中心</span>
+            <span id="mediaState" class="badge">空闲</span>
+          </div>
+          <div id="mediaTitle" class="media-title">暂无正在播放的媒体</div>
+          <div id="mediaPkg" class="media-pkg">支持洛雪 / 网易云控制</div>
+          <div class="media-ctrls">
+            <div class="m-btn" onclick="mediaKey('prev')">⏮</div>
+            <div class="m-btn play" onclick="mediaKey('play_pause')">⏯</div>
+            <div class="m-btn" onclick="mediaKey('next')">⏭</div>
+          </div>
+        </div>
+        <div class="card c-mem" onclick="openConsole()">
+          <div class="card-hd" style="margin-bottom:4px;">
+            <span>📝 长期记忆速览</span>
+            <span class="badge green">USER.md</span>
+          </div>
+          <div id="memList" class="mem-list">
+            <div class="mem-item">加载记忆中...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row-bot">
+      <!-- Photo Slideshow -->
+      <div class="card c-diet">
+        <div class="card-hd" style="margin-bottom:5px;">
+          <span onclick="openGalleryModal()" style="cursor:pointer;">🖼 相册轮播</span>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <span id="btnPhotoPause" class="gal-ctrl" onclick="togglePhotoPause()" title="暂停/继续轮播">⏸</span>
+            <span id="btnPhotoBlur" class="gal-ctrl" onclick="togglePhotoBlur()" title="毛玻璃隐私遮罩">🌫</span>
+            <span id="galBadge" class="badge" onclick="openGalleryModal()" style="cursor:pointer;">0 张</span>
+          </div>
+        </div>
+        <div id="photoBox" class="photo-box" onclick="openGalleryModal()">
+          <div class="photo-empty">📷 加载相册中...</div>
+        </div>
+      </div>
+
+      <!-- Quick Dock (2x6 = 12 draggable tiles) -->
+      <div class="card c-dock">
+        <div class="card-hd" style="margin-bottom:6px;">
+          <span>🚀 快捷磁贴 <span style="font-size:10px;color:var(--muted);font-weight:400;">(长按可拖动排序)</span></span>
+          <span id="consoleUrl" style="font-size:11px;color:var(--muted);"></span>
+        </div>
+        <div id="dockGrid" class="dock-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let curVol = 60;
+    let curInter = { intercept_input: true, intercept_output: true };
+    let lastRenderedChatId = 0;
+    let latestWeather = null;
+    let newsList = [];
+    let newsIdx = 0;
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function toast(m) {
+      const t = document.getElementById('toast');
+      t.textContent = m; t.style.display = 'block';
+      clearTimeout(t._tm); t._tm = setTimeout(() => t.style.display = 'none', 1800);
+    }
+
+    function tickClock() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const days = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+      document.getElementById('hm').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+      document.getElementById('sec').textContent = ':' + pad(d.getSeconds());
+      document.getElementById('dateStr').textContent =
+        d.getFullYear() + '年' + pad(d.getMonth()+1) + '月' + pad(d.getDate()) + '日  ' + days[d.getDay()];
+    }
+    tickClock();
+    setInterval(tickClock, 1000);
+
+    async function refreshData() {
+      try {
+        const r = await fetch('/api/dashboard');
+        const d = await r.json();
+        document.getElementById('consoleUrl').textContent = '手机访问 http://' + d.lan_ip + ':' + d.port;
+
+        const w = d.weather || {};
+        latestWeather = w;
+        if (w.temp && w.temp !== '--') {
+          document.getElementById('weatherBar').textContent =
+            w.icon + ' ' + w.city + ' ' + w.temp + '°C ' + (w.desc || '') + ' · ' + w.min + '°~' + w.max + '° · 湿度' + w.humidity + '% ▸';
+        }
+        if (d.news && d.news.length) {
+          newsList = d.news;
+          renderNewsTicker();
+        }
+
+        const m = d.metrics || {};
+        if (m.connected) {
+          document.getElementById('lanBadge').textContent = '音箱在线';
+          document.getElementById('ramFill').style.width = (m.ram_pct || 0) + '%';
+          document.getElementById('ramVal').textContent = (m.ram_used_mb || 0) + '/' + (m.ram_total_mb || 986) + 'M';
+          document.getElementById('diskFill').style.width = (m.disk_pct || '0%');
+          document.getElementById('diskVal').textContent = '剩 ' + (m.disk_avail || '--');
+          curVol = m.volume !== undefined ? m.volume : 60;
+          document.getElementById('volVal').textContent = curVol;
+          const wf = m.wifi || {};
+          document.getElementById('hwWifi').textContent = '📶 ' + (wf.ssid || 'WiFi') + (wf.rssi ? (' ' + wf.rssi + 'dBm') : '');
+          document.getElementById('hwBri').textContent = '☀️ 亮度' + (m.brightness_pct !== undefined ? m.brightness_pct : '--') + '%';
+          document.getElementById('hwUp').textContent = '⏱ ' + (m.uptime || '--');
+
+          const med = m.media || {};
+          document.getElementById('mediaTitle').textContent = med.title || '暂无正在播放的媒体';
+          document.getElementById('mediaPkg').textContent = med.package ? ('来源：' + med.package) : '支持网易云 / 原厂音频控制';
+          const ms = document.getElementById('mediaState');
+          ms.textContent = med.playing ? '播放中' : '空闲';
+          ms.className = 'badge' + (med.playing ? ' green' : '');
+        }
+
+        curInter = d.interception || curInter;
+        document.getElementById('btnIn').className = 't-pill' + (curInter.intercept_input ? ' on' : '');
+        document.getElementById('btnOut').className = 't-pill' + (curInter.intercept_output ? ' on' : '');
+
+        const am = d.active_model || {};
+        document.getElementById('modelBadge').textContent = (am.name || '') + (am.thinking === 'on' ? ' · 思考' : '');
+
+        const chats = d.recent_chats || (d.last_chat ? [d.last_chat] : []);
+        if (chats.length) {
+          const newestId = chats[chats.length - 1].id || 0;
+          if (newestId !== lastRenderedChatId) {
+            const box = document.getElementById('chatScroll');
+            const wasAtBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 40;
+            box.innerHTML = chats.map((c, idx) => {
+              const isLatest = idx === chats.length - 1;
+              const spk = c.speaker ? ('[' + esc(c.speaker) + '] ') : '';
+              return `<div class="c-item${isLatest ? ' latest' : ''}">
+                <div class="c-q">${spk}问：${esc(c.user)} <span style="float:right;opacity:0.6;font-weight:400;">${esc(c.ts || '')}</span></div>
+                <div class="c-a">${esc(c.assistant)}</div>
+              </div>`;
+            }).join('');
+            if (wasAtBottom || lastRenderedChatId === 0) {
+              box.scrollTop = box.scrollHeight;
+            }
+            lastRenderedChatId = newestId;
+          }
+        }
+
+        const td = d.today_diet || {};
+        document.getElementById('hwKcal').textContent = '🥗 ' + (td.kcal || 0) + 'kcal';
+        document.getElementById('hwVp').textContent = '🎙 声纹 ' + (d.voiceprints_count || 0) + '人';
+        document.getElementById('hwChat').textContent = '💬 对话 ' + (d.today_chat_count || 0) + '轮';
+        const mnotes = d.memory_notes || [];
+        const ml = document.getElementById('memList');
+        if (ml) {
+          ml.innerHTML = mnotes.length
+            ? mnotes.slice().reverse().map(n => `<div class="mem-item">• ${esc(n)}</div>`).join('')
+            : '<div class="mem-item">对音箱说“记住我喜欢...”即可记录</div>';
+        }
+      } catch (e) {}
+    }
+
+    async function openPkg(pkg) {
+      toast('正在打开...');
+      if (window.GenieNative && window.GenieNative.openPackage) {
+        window.GenieNative.openPackage(pkg);
+        return;
+      }
+      await fetch('/api/speaker/control', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ action: 'open_package', value: pkg })
+      });
+    }
+
+    function renderNewsTicker() {
+      if (!newsList.length) return;
+      const item = newsList[newsIdx % newsList.length];
+      document.getElementById('newsBar').textContent = '📰 ' + item.title + ' ▸';
+    }
+    setInterval(() => {
+      if (newsList.length > 1) { newsIdx = (newsIdx + 1) % newsList.length; renderNewsTicker(); }
+    }, 6000);
+
+    function showModal(title, html, actionText, actionFn) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = html;
+      const btn = document.getElementById('modalActionBtn');
+      if (actionText && actionFn) {
+        btn.textContent = actionText;
+        btn.style.display = 'inline-block';
+        btn.onclick = actionFn;
+      } else {
+        btn.style.display = 'none';
+      }
+      document.getElementById('modalBg').classList.add('show');
+    }
+    function closeModal() { document.getElementById('modalBg').classList.remove('show'); }
+
+    function openWeatherModal() {
+      const w = latestWeather;
+      if (!w || !w.ok) { toast('天气尚未加载'); return; }
+      const fcHtml = (w.forecast || []).map(day => {
+        const hrs = (day.hourly || []).map(h =>
+          `<div style="flex:1;min-width:74px;background:rgba(15,23,42,0.8);border:1px solid var(--border);border-radius:8px;padding:6px;text-align:center;">
+            <div style="font-size:11px;color:var(--muted);">${h.time}</div>
+            <div style="font-size:16px;font-weight:700;color:#93c5fd;">${h.temp}°C</div>
+            <div style="font-size:11px;color:#cbd5e1;">${esc(h.desc)}</div>
+          </div>`
+        ).join('');
+        return `<div style="margin-bottom:12px;padding:10px;border-radius:12px;background:rgba(30,41,59,0.55);border:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;font-weight:700;margin-bottom:6px;">
+            <span>📅 ${esc(day.date)}</span>
+            <span style="color:#fde68a;">${day.min}°C ~ ${day.max}°C · 日出 ${esc(day.sunrise)} / 日落 ${esc(day.sunset)}</span>
+          </div>
+          <div style="display:flex;gap:6px;overflow-x:auto;">${hrs}</div>
+        </div>`;
+      }).join('');
+      const head = `<div style="display:flex;gap:16px;align-items:center;margin-bottom:12px;padding:10px 14px;border-radius:12px;background:rgba(59,130,246,0.16);border:1px solid rgba(59,130,246,0.35);">
+        <div style="font-size:40px;">${w.icon}</div>
+        <div>
+          <div style="font-size:22px;font-weight:700;">${esc(w.city)} ${w.temp}°C · ${esc(w.desc)}</div>
+          <div style="font-size:13px;color:#cbd5e1;">体感 ${w.feels}°C · 湿度 ${w.humidity}% · 风速 ${w.wind_kmph || '--'} km/h · 紫外线 ${w.uv || '--'}</div>
+        </div>
+      </div>`;
+      showModal('🌤️ ' + w.city + ' 天气详情与3天预报', head + fcHtml, '🔊 播报天气', () => {
+        fetch('/api/speak', { method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ text: `${w.city}现在${w.temp}度，${w.desc}，今天气温${w.min}到${w.max}度，湿度百分之${w.humidity}。` }) });
+        toast('正在播报天气');
+      });
+    }
+
+    function openNewsModal() {
+      if (!newsList.length) { toast('新闻加载中'); return; }
+      const cur = newsList[newsIdx % newsList.length];
+      const listHtml = newsList.map((n, i) =>
+        `<div onclick="newsIdx=${i};openNewsModal();" style="padding:10px 12px;margin-bottom:8px;border-radius:12px;cursor:pointer;background:${i===newsIdx?'rgba(59,130,246,0.22)':'rgba(30,41,59,0.5)'};border:1px solid ${i===newsIdx?'#60a5fa':'var(--border)'};">
+          <div style="font-size:15px;font-weight:700;color:#f8fafc;">${i+1}. ${esc(n.title)}</div>
+          <div style="font-size:13px;color:#cbd5e1;margin-top:4px;">${esc(n.abstract)}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px;">${esc(n.source)} ${esc(n.time)}</div>
+        </div>`
+      ).join('');
+      showModal('📰 实时热点新闻', listHtml, '🔊 朗读当前新闻', () => {
+        fetch('/api/speak', { method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ text: cur.title + '。' + cur.abstract }) });
+        toast('正在朗读新闻');
+      });
+    }
+
+    async function openGalleryModal() {
+      const r = await fetch('/api/gallery');
+      const d = await r.json();
+      const items = d.items || [];
+      if (!items.length) {
+        showModal('🖼 音箱相册', '<div style="text-align:center;padding:30px;color:var(--muted);">暂无照片或截屏，点右上角按钮立刻拍一张吧！</div>', '📷 立刻拍照', async () => {
+          await apiCtrl('photo'); setTimeout(openGalleryModal, 1500);
+        });
+        return;
+      }
+      const html = '<div class="gal-grid">' + items.map(it =>
+        `<div class="gal-item">
+          <img src="${it.url}" onclick="showModal('🖼 查看大图', '<img src=&quot;${it.url}&quot; style=&quot;width:100%;border-radius:10px;&quot; />', '← 返回相册', openGalleryModal)" />
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:11px;color:var(--muted);">
+            <span>${it.kind==='photo'?'📷':'📸'} ${it.ts}</span>
+            <span style="color:#fda4af;cursor:pointer;" onclick="fetch('/api/gallery/${esc(it.name)}',{method:'DELETE'}).then(openGalleryModal)">删</span>
+          </div>
+        </div>`
+      ).join('') + '</div>';
+      showModal('🖼 音箱相册 (' + items.length + '张)', html, '📷 拍一张', async () => {
+        await apiCtrl('photo'); setTimeout(openGalleryModal, 1800);
+      });
+    }
+
+    async function toggleIntercept(which) {
+      if (which === 'input') curInter.intercept_input = !curInter.intercept_input;
+      if (which === 'output') curInter.intercept_output = !curInter.intercept_output;
+      await fetch('/api/interception', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(curInter)
+      });
+      toast('拦截状态已切换');
+      refreshData();
+    }
+
+    async function stepVol(delta) {
+      curVol = Math.max(0, Math.min(100, curVol + delta));
+      document.getElementById('volVal').textContent = curVol;
+      await fetch('/api/speaker/control', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ action: 'volume', value: String(curVol) })
+      });
+    }
+
+    async function mediaKey(key) {
+      await fetch('/api/media/control', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ key })
+      });
+      toast('已发送媒体控制');
+      setTimeout(refreshData, 600);
+    }
+
+    async function apiCtrl(action) {
+      toast('执行中...');
+      await fetch('/api/speaker/control', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ action })
+      });
+      toast('已完成');
+    }
+
+    function openConsole(hash) {
+      if (window.GenieNative) {
+        window.GenieNative.openConsole(location.origin + '/' + (hash || ''));
+      } else {
+        location.href = '/' + (hash || '');
+      }
+    }
+
+    function nativeAction(act) {
+      if (window.GenieNative) {
+        window.GenieNative.runAction(act);
+      } else {
+        apiCtrl(act);
+      }
+    }
+
+    const DEFAULT_TILES = [
+      { id: 'console', ico: '🧠', txt: '控制台', fn: () => openConsole() },
+      { id: 'lx', ico: '🎧', txt: '洛雪音乐', fn: () => openPkg('cn.toside.music.mobile') },
+      { id: 'netease', ico: '🎵', txt: '网易云', fn: () => nativeAction('netease') },
+      { id: 'bili', ico: '📺', txt: 'B站', fn: () => openPkg('com.xx.blbl') },
+      { id: 'yt', ico: '▶️', txt: 'YouTube', fn: () => openPkg('org.smarttube.stable') },
+      { id: 'clash', ico: '🛡️', txt: 'Clash', fn: () => openPkg('com.github.metacubex.clash.meta') },
+      { id: 'photo', ico: '📷', txt: '拍照', fn: () => apiCtrl('photo') },
+      { id: 'gallery', ico: '🖼', txt: '相册', fn: () => openGalleryModal() },
+      { id: 'vp', ico: '🎙', txt: '声纹', fn: () => openConsole('#speaker') },
+      { id: 'stock', ico: '🏠', txt: '原厂桌面', fn: () => nativeAction('stock_home') },
+      { id: 'settings', ico: '⚙️', txt: '设置', fn: () => nativeAction('settings') },
+      { id: 'apps', ico: '📦', txt: '全部应用', fn: () => nativeAction('all_apps') }
+    ];
+
+    function getOrderedTiles() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('genie_tile_order') || '[]');
+        if (Array.isArray(saved) && saved.length) {
+          const map = {};
+          DEFAULT_TILES.forEach(t => { map[t.id] = t; });
+          const out = saved.map(id => map[id]).filter(Boolean);
+          DEFAULT_TILES.forEach(t => { if (saved.indexOf(t.id) < 0) out.push(t); });
+          return out;
+        }
+      } catch (e) {}
+      return DEFAULT_TILES.slice();
+    }
+
+    let tiles = getOrderedTiles();
+    let dragIdx = -1, overIdx = -1, pressTimer = null, isDragging = false;
+
+    function renderDock() {
+      const grid = document.getElementById('dockGrid');
+      grid.innerHTML = '';
+      tiles.forEach((t, idx) => {
+        const el = document.createElement('div');
+        el.className = 'dock-item';
+        el.dataset.idx = String(idx);
+        el.innerHTML = `<span class="dock-ico">${t.ico}</span><span class="dock-txt">${t.txt}</span>`;
+
+        const startPress = (e) => {
+          isDragging = false;
+          pressTimer = setTimeout(() => {
+            isDragging = true;
+            dragIdx = idx;
+            overIdx = idx;
+            el.classList.add('dragging');
+            toast('拖动到目标磁贴松手即可换位');
+          }, 350);
+        };
+        const movePress = (e) => {
+          if (!isDragging) return;
+          if (e.cancelable) e.preventDefault();
+          const pt = e.touches ? e.touches[0] : e;
+          const target = document.elementFromPoint(pt.clientX, pt.clientY);
+          const item = target ? target.closest('.dock-item') : null;
+          document.querySelectorAll('.dock-item.drag-over').forEach(x => x.classList.remove('drag-over'));
+          if (item && item.dataset.idx !== undefined) {
+            overIdx = parseInt(item.dataset.idx, 10);
+            if (overIdx !== dragIdx) item.classList.add('drag-over');
+          }
+        };
+        const endPress = () => {
+          clearTimeout(pressTimer);
+          if (isDragging) {
+            isDragging = false;
+            if (dragIdx >= 0 && overIdx >= 0 && dragIdx !== overIdx) {
+              const moved = tiles.splice(dragIdx, 1)[0];
+              tiles.splice(overIdx, 0, moved);
+              localStorage.setItem('genie_tile_order', JSON.stringify(tiles.map(x => x.id)));
+              toast('磁贴位置已保存');
+            }
+            dragIdx = -1; overIdx = -1;
+            renderDock();
+          } else {
+            t.fn();
+          }
+        };
+        const cancelPress = () => { clearTimeout(pressTimer); if (isDragging) { isDragging = false; renderDock(); } };
+
+        el.addEventListener('touchstart', startPress, { passive: true });
+        el.addEventListener('touchmove', movePress, { passive: false });
+        el.addEventListener('touchend', endPress);
+        el.addEventListener('touchcancel', cancelPress);
+        el.addEventListener('mousedown', startPress);
+        el.addEventListener('mousemove', movePress);
+        el.addEventListener('mouseup', endPress);
+        grid.appendChild(el);
+      });
+    }
+    renderDock();
+
+    let galleryItems = [];
+    let galleryIdx = 0;
+    let photoPaused = localStorage.getItem('genie_photo_paused') === '1';
+    let photoBlurred = localStorage.getItem('genie_photo_blurred') === '1';
+
+    function syncPhotoCtrlUI() {
+      const bp = document.getElementById('btnPhotoPause');
+      const bb = document.getElementById('btnPhotoBlur');
+      const box = document.getElementById('photoBox');
+      if (bp) { bp.textContent = photoPaused ? '▶' : '⏸'; bp.className = 'gal-ctrl' + (photoPaused ? ' on' : ''); }
+      if (bb) { bb.textContent = photoBlurred ? '👁' : '🌫'; bb.className = 'gal-ctrl' + (photoBlurred ? ' on' : ''); }
+      if (box) { box.className = 'photo-box' + (photoBlurred ? ' privacy' : ''); }
+    }
+
+    function togglePhotoPause() {
+      photoPaused = !photoPaused;
+      localStorage.setItem('genie_photo_paused', photoPaused ? '1' : '0');
+      syncPhotoCtrlUI();
+      toast(photoPaused ? '相册轮播已暂停' : '相册轮播已继续');
+    }
+
+    function togglePhotoBlur() {
+      photoBlurred = !photoBlurred;
+      localStorage.setItem('genie_photo_blurred', photoBlurred ? '1' : '0');
+      syncPhotoCtrlUI();
+      toast(photoBlurred ? '已开启毛玻璃遮罩' : '已关闭毛玻璃遮罩');
+    }
+
+    function renderPhotoSlide() {
+      const box = document.getElementById('photoBox');
+      const gb = document.getElementById('galBadge');
+      if (gb) gb.textContent = galleryItems.length + ' 张';
+      syncPhotoCtrlUI();
+      if (!box) return;
+      if (!galleryItems.length) {
+        box.innerHTML = '<div class="photo-empty">📷 暂无照片<br><span style="font-size:11px;opacity:0.75;">点击打开相册或拍照</span></div>';
+        return;
+      }
+      const it = galleryItems[galleryIdx % galleryItems.length];
+      box.innerHTML = `
+        <img src="${it.url}" alt="photo" />
+        <div class="photo-glass" onclick="event.stopPropagation();togglePhotoBlur()">
+          <span style="font-size:18px;">🌫</span>
+          <span>隐私毛玻璃已开启 · 点此显示</span>
+        </div>
+        <div class="photo-nav prev" onclick="event.stopPropagation();stepPhoto(-1)">‹</div>
+        <div class="photo-nav next" onclick="event.stopPropagation();stepPhoto(1)">›</div>
+        <div class="photo-cap">
+          <span>${it.kind === 'photo' ? '📷' : '📸'} ${esc(it.ts)}</span>
+          <span>${(galleryIdx % galleryItems.length) + 1}/${galleryItems.length}</span>
+        </div>
+      `;
+    }
+
+    function stepPhoto(delta) {
+      if (!galleryItems.length) return;
+      galleryIdx = (galleryIdx + delta + galleryItems.length) % galleryItems.length;
+      renderPhotoSlide();
+    }
+
+    async function refreshGallerySlide() {
+      try {
+        const res = await fetch('/api/gallery');
+        const data = await res.json();
+        const items = data.items || [];
+        if (items.length !== galleryItems.length || (items[0] && galleryItems[0] && items[0].name !== galleryItems[0].name)) {
+          galleryItems = items;
+          galleryIdx = 0;
+          renderPhotoSlide();
+        } else if (!galleryItems.length) {
+          renderPhotoSlide();
+        }
+      } catch (e) {}
+    }
+
+    refreshData();
+    refreshGallerySlide();
+    setInterval(refreshData, 6000);
+    setInterval(refreshGallerySlide, 20000);
+    setInterval(() => { if (!photoPaused && galleryItems.length > 1) { galleryIdx++; renderPhotoSlide(); } }, 5000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# Python & virtual environments
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Personal runtime data, API keys, voiceprints, photos, chat logs
+ai-server/data/
+*.wav
+*.jpg
+*.jpeg
+*.png
+
+# ROM backups & third-party large binaries/APKs/tools
+backups/
+tools/
+*.img
+*.bin
+*.apk
+*.dex
+*.jar
+*.keystore
+
+# Android build artifacts
+app/genie-home/build/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log

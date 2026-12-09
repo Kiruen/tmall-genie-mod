@@ -1,0 +1,1081 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>GenieAI · 天猫精灵智能控制台</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg2: #0f172a;
+      --card: rgba(30, 41, 59, 0.72);
+      --card-border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-glow: rgba(59, 130, 246, 0.35);
+      --accent: #8b5cf6;
+      --green: #10b981;
+      --red: #f43f5e;
+      --amber: #f59e0b;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 84px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 30;
+      backdrop-filter: blur(18px);
+      background: rgba(7, 11, 20, 0.78);
+      border-bottom: 1px solid var(--card-border);
+      padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); box-shadow: 0 0 10px var(--red); }
+    .dot.on { background: var(--green); box-shadow: 0 0 12px var(--green); }
+    .brand-title { font-weight: 700; font-size: 16px; letter-spacing: 0.3px; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .pill {
+      font-size: 11px; padding: 4px 10px; border-radius: 999px;
+      background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.38);
+      color: #93c5fd; white-space: nowrap; max-width: 46vw; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    @media (min-width: 700px) {
+      header { padding-right: 120px; }
+    }
+    main { max-width: 760px; margin: 0 auto; padding: 14px 14px 24px; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; animation: fadeIn 0.18s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    .card {
+      background: var(--card);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 13px; font-weight: 600; color: #cbd5e1;
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+    /* Switches */
+    .switch-box {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .switch-box .lbl { font-size: 13px; font-weight: 600; }
+    .switch-box .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .switch { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 999px;
+      background: #334155; transition: 0.2s; cursor: pointer;
+    }
+    .slider:before {
+      content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px;
+      border-radius: 50%; background: #fff; transition: 0.2s;
+    }
+    .switch input:checked + .slider { background: var(--primary); box-shadow: 0 0 12px var(--primary-glow); }
+    .switch input:checked + .slider:before { transform: translateX(20px); }
+
+    .mode-banner {
+      margin-top: 10px; padding: 8px 12px; border-radius: 10px;
+      font-size: 12px; background: rgba(139, 92, 246, 0.14);
+      border: 1px solid rgba(139, 92, 246, 0.35); color: #ddd6fe;
+    }
+
+    /* Chat */
+    .chat-list { display: flex; flex-direction: column; gap: 10px; max-height: 52vh; overflow-y: auto; padding-right: 2px; }
+    .msg-card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid var(--card-border);
+      border-radius: 14px; padding: 12px;
+    }
+    .msg-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .msg-user { font-size: 14px; color: #93c5fd; font-weight: 600; margin-bottom: 6px; }
+    .msg-ai { font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+    .think-box {
+      margin: 6px 0; padding: 8px 10px; border-radius: 10px;
+      background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25);
+      font-size: 12px; color: #fde68a;
+    }
+    .tool-chip {
+      display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7; margin: 4px 4px 2px 0;
+    }
+    .media-thumb { max-width: 100%; border-radius: 10px; margin-top: 8px; border: 1px solid var(--card-border); }
+
+    /* Inputs & buttons */
+    label.field { display: block; margin-bottom: 10px; }
+    label.field span { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"], input[type="password"], input[type="number"], select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--card-border); background: rgba(15, 23, 42, 0.85);
+      color: var(--text); font-size: 13px; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+    textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+    input[type="range"] { width: 100%; accent-color: var(--primary); }
+
+    .btn {
+      border: none; border-radius: 12px; padding: 10px 14px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      color: #fff; background: linear-gradient(135deg, var(--primary), var(--accent));
+      transition: transform 0.1s, opacity 0.15s;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn.secondary { background: rgba(51, 65, 85, 0.9); color: #e2e8f0; border: 1px solid var(--card-border); }
+    .btn.danger { background: rgba(244, 63, 94, 0.22); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
+    .btn.sm { padding: 6px 10px; font-size: 12px; border-radius: 10px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+
+    .profile-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .pchip {
+      padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(15, 23, 42, 0.8); border: 1px solid var(--card-border);
+      color: var(--muted); cursor: pointer; white-space: nowrap;
+    }
+    .pchip.active { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 0 12px var(--primary-glow); }
+
+    .log-line {
+      font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.45;
+      padding: 5px 8px; border-bottom: 1px solid rgba(148,163,184,0.08);
+      word-break: break-all;
+    }
+    .log-tag { display: inline-block; padding: 1px 6px; border-radius: 6px; margin-right: 6px; font-weight: 600; }
+    .t-wakeup { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .t-asr_final { background: rgba(59,130,246,0.22); color: #93c5fd; }
+    .t-intercept { background: rgba(244,63,94,0.22); color: #fda4af; }
+    .t-tts { background: rgba(16,185,129,0.22); color: #6ee7b7; }
+    .t-status, .t-error { background: rgba(148,163,184,0.18); color: #cbd5e1; }
+
+    /* Bottom Nav */
+    nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+      backdrop-filter: blur(20px);
+      background: rgba(7, 11, 20, 0.88);
+      border-top: 1px solid var(--card-border);
+      display: grid; grid-template-columns: repeat(6, 1fr);
+      padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
+    }
+    nav button {
+      background: none; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 11px; cursor: pointer; padding: 4px 0;
+    }
+    nav button.active { color: #60a5fa; font-weight: 700; }
+    nav button .ico { font-size: 18px; line-height: 1; }
+
+    #toast {
+      position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.96); border: 1px solid var(--primary);
+      color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 12px;
+      z-index: 99; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div id="connDot" class="dot"></div>
+      <div>
+        <div class="brand-title">GenieAI 控制台</div>
+        <div id="connSub" class="brand-sub">连接中...</div>
+      </div>
+    </div>
+    <div class="row" style="gap:6px;">
+      <button class="btn secondary sm" onclick="changeFontScale(-0.1)" title="缩小字体">A-</button>
+      <button class="btn secondary sm" onclick="changeFontScale(0.1)" title="放大字体">A+</button>
+      <div id="activeModelPill" class="pill">加载中</div>
+    </div>
+  </header>
+
+  <div id="toast"></div>
+
+  <main>
+    <!-- TAB 1: CHAT & INTERCEPT -->
+    <section id="tab-chat" class="tab-pane active">
+      <div class="card">
+        <div class="card-title">
+          <span>语音拦截与接管</span>
+          <span id="liveAsrHint" style="font-size:11px;color:#60a5fa;">待机中</span>
+        </div>
+        <div class="grid-2">
+          <div class="switch-box">
+            <div>
+              <div class="lbl">拦截语音输入</div>
+              <div class="sub">ASR 交给大模型</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="swInterceptIn" onchange="saveInterception()" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="switch-box">
+            <div>
+              <div class="lbl">拦截原厂输出</div>
+              <div class="sub">防抢话·AI 念出</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="swInterceptOut" onchange="saveInterception()" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <div id="modeBanner" class="mode-banner">全接管模式：天猫精灵识别 → 大模型思考与行动 → 音箱念出</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>实时对话流</span>
+          <button class="btn secondary sm" onclick="clearChat()">清空上下文</button>
+        </div>
+        <div id="chatList" class="chat-list"></div>
+        <div class="row" style="margin-top:10px;">
+          <input type="text" id="chatInput" placeholder="输入消息发给 AI（可让音箱念出）..." onkeydown="if(event.key==='Enter')sendChat()" />
+          <button class="btn" onclick="sendChat()">发送</button>
+        </div>
+        <div class="row" style="margin-top:8px;justify-content:space-between;">
+          <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;">
+            <input type="checkbox" id="chkSpeakReply" checked /> 同时让音箱念出回复
+          </label>
+          <span style="font-size:11px;color:var(--muted);">支持工具调用 · 拍照 · 联网</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MODEL CONFIG -->
+    <section id="tab-model" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>选择模型预设</span>
+          <button class="btn secondary sm" onclick="testCurrentModel()">测试连通</button>
+        </div>
+        <div id="profileChips" class="profile-chips"></div>
+
+        <label class="field"><span>显示名称</span><input type="text" id="mName" /></label>
+        <div class="grid-2">
+          <label class="field">
+            <span>协议 / 提供商</span>
+            <select id="mProvider">
+              <option value="deepseek">DeepSeek</option>
+              <option value="openai">Codex / OpenAI</option>
+              <option value="doubao">豆包 (火山方舟)</option>
+              <option value="ollama">Ollama (本地)</option>
+              <option value="custom">自定义 OpenAI 兼容</option>
+            </select>
+          </label>
+          <label class="field"><span>模型 ID</span><input type="text" id="mModel" placeholder="deepseek-chat / qwen3:8b" /></label>
+        </div>
+        <label class="field"><span>API Base URL</span><input type="text" id="mBaseUrl" /></label>
+        <label class="field"><span>API Key</span><input type="password" id="mApiKey" placeholder="sk-..." /></label>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>深度思考开关</span>
+            <select id="mThinking">
+              <option value="off">关闭思考 (响应最快)</option>
+              <option value="on">开启思考 (Reasoning)</option>
+              <option value="auto">自动 (由模型决定)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>思考强度 (Effort)</span>
+            <select id="mEffort">
+              <option value="none">none</option>
+              <option value="low">low</option>
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Temperature <b id="vTemp">0.7</b></span>
+            <input type="range" id="mTemp" min="0" max="2" step="0.05" oninput="vTemp.textContent=this.value" />
+          </label>
+          <label class="field">
+            <span>Top-P <b id="vTopP">0.95</b></span>
+            <input type="range" id="mTopP" min="0.05" max="1" step="0.05" oninput="vTopP.textContent=this.value" />
+          </label>
+        </div>
+
+        <div class="grid-3">
+          <label class="field"><span>Max Tokens</span><input type="number" id="mMaxTokens" /></label>
+          <label class="field"><span>上下文轮数</span><input type="number" id="mMaxTurns" /></label>
+          <label class="field"><span>Agent 步数</span><input type="number" id="mMaxSteps" /></label>
+        </div>
+
+        <div class="grid-3">
+          <label class="field"><span>Presence Pen.</span><input type="number" step="0.1" id="mPresPen" /></label>
+          <label class="field"><span>Freq. Pen.</span><input type="number" step="0.1" id="mFreqPen" /></label>
+          <label class="field"><span>超时 (秒)</span><input type="number" id="mTimeout" /></label>
+        </div>
+
+        <div class="switch-box" style="margin-bottom:10px;">
+          <div>
+            <div class="lbl">多模态视觉输入</div>
+            <div class="sub">允许把截屏/拍照图像直接送入模型上下文</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="mVision" /><span class="slider"></span></label>
+        </div>
+
+        <label class="field"><span>System Prompt</span><textarea id="mSysPrompt" rows="4"></textarea></label>
+        <label class="field"><span>额外请求参数 (extra_body JSON)</span><textarea id="mExtraBody" rows="2" placeholder='{}'></textarea></label>
+
+        <button class="btn" style="width:100%;" onclick="saveModelProfile()">保存并启用当前模型</button>
+      </div>
+    </section>
+
+    <!-- TAB 2.5: AGENT TOOLS -->
+    <section id="tab-tools" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>🛠 Agent 工具集 (<span id="toolsCountBadge">0/0</span> 已启用)</span>
+          <div class="row" style="gap:6px;">
+            <button class="btn sm" onclick="setAllTools(true)">全部开启</button>
+            <button class="btn secondary sm" onclick="setAllTools(false)">全部关闭</button>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+          开启后，大模型在对话中可自主决定调用以下工具；点击任意工具的“查看详情”可展开参数说明。
+        </div>
+        <div id="toolsDetailList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MEMORY & DIET -->
+    <section id="tab-memory" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>今日饮食热量</span>
+          <span id="dietTotalBadge" class="pill">0 kcal</span>
+        </div>
+        <div id="dietList" style="font-size:13px;color:var(--muted);">暂无饮食记录，试着对音箱说“记录午餐吃了100克米饭和200克鸡胸肉”</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>USER.md (用户档案与偏好)</span>
+          <button class="btn sm" onclick="saveMemoryFiles()">保存记忆</button>
+        </div>
+        <textarea id="edUserMd" rows="7"></textarea>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>MEMORY.md (长期事实与备忘)</span></div>
+        <textarea id="edMemMd" rows="7"></textarea>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>今日对话日志</span></div>
+        <pre id="dailyLogView" style="font-size:12px;color:var(--muted);white-space:pre-wrap;margin:0;"></pre>
+      </div>
+    </section>
+
+    <!-- TAB 4: SPEAKER, TOOLS & MCP -->
+    <section id="tab-speaker" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>🎙 声纹识别与多成员管理</span>
+          <label class="switch"><input type="checkbox" id="vpEnabled" onchange="saveVpSettings()" /><span class="slider"></span></label>
+        </div>
+        <div class="grid-2">
+          <label class="field"><span>成员姓名</span><input type="text" id="vpName" placeholder="例如：主人 / 小明" /></label>
+          <label class="field"><span>称呼 / 身份</span><input type="text" id="vpRole" placeholder="例如：主人" /></label>
+        </div>
+        <div id="vpPromptBox" class="mode-banner" style="margin:0 0 10px;">点“录音录入”后，请对着天猫精灵清晰朗读 3.5 秒：“今天的天空很蓝，公园里的树叶轻轻摇动，我喜欢这样安静的下午。”</div>
+        <div class="grid-2" style="margin-bottom:10px;">
+          <button class="btn" onclick="enrollVp()">🎙 音箱录音录入 (3.5秒)</button>
+          <button class="btn secondary" onclick="identifyVp()">🔍 测试声纹识别 (3秒)</button>
+        </div>
+        <div id="vpList" style="font-size:13px;color:var(--muted);">加载中...</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>音箱遥控 & 视觉采集</span></div>
+        <div class="grid-3" style="margin-bottom:10px;">
+          <button class="btn secondary" onclick="speakerAction('screenshot')">📸 截屏</button>
+          <button class="btn secondary" onclick="speakerAction('photo')">📷 摄像头拍照</button>
+          <button class="btn secondary" onclick="speakerAction('netease')">🎵 网易云</button>
+          <button class="btn secondary" onclick="speakerAction('home')">🕒 极简桌面</button>
+          <button class="btn secondary" onclick="speakerAction('stock_home')">🏠 原厂桌面</button>
+          <button class="btn secondary" onclick="speakerAction('stop_audio')">⏹ 停止播报</button>
+        </div>
+        <label class="field">
+          <span>音箱音量 <b id="vVol">60</b> / 100</span>
+          <input type="range" id="spVol" min="0" max="100" step="5" value="60" onchange="speakerAction('volume', this.value)" oninput="vVol.textContent=this.value" />
+        </label>
+        <div class="row">
+          <input type="text" id="speakDirectInput" placeholder="输入任意文字让音箱直接念出来..." />
+          <button class="btn sm" onclick="speakDirect()">念出</button>
+        </div>
+        <img id="previewImg" class="media-thumb" style="display:none;" />
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>🖼 音箱相册 (拍照与截屏)</span>
+          <button class="btn secondary sm" onclick="loadGallery()">刷新相册</button>
+        </div>
+        <div id="galleryGrid" class="grid-3"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>🔊 TTS 语音引擎与音色设置</span>
+          <div class="row" style="gap:6px;">
+            <button class="btn secondary sm" onclick="previewTts()">试听</button>
+            <button class="btn sm" onclick="saveTts()">保存</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <span>合成引擎</span>
+            <select id="ttsEngine" onchange="toggleCustomTtsFields()">
+              <option value="local">⚡ 本地极速离线 (~21ms 秒开口)</option>
+              <option value="edge">☁️ Edge-TTS 云端神经语音</option>
+              <option value="custom">🔧 自定义 OpenAI 兼容 TTS</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>本地音色 (极速引擎)</span>
+            <select id="ttsLocalVoice">
+              <option value="Microsoft Yaoyao">瑶瑶 (温柔女声)</option>
+              <option value="Microsoft Huihui Desktop">慧慧 (标准女声)</option>
+              <option value="Microsoft Kangkang">康康 (男声)</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <span>Edge 云端音色</span>
+            <select id="ttsVoice">
+              <option value="zh-CN-XiaoxiaoNeural">晓晓 (温柔女声)</option>
+              <option value="zh-CN-YunxiNeural">云希 (阳光男声)</option>
+              <option value="zh-CN-XiaoyiNeural">晓伊 (活泼女声)</option>
+              <option value="zh-CN-YunjianNeural">云健 (沉稳男声)</option>
+              <option value="zh-CN-liaoning-XiaobeiNeural">晓北 (东北话)</option>
+              <option value="zh-CN-shaanxi-XiaoniNeural">晓妮 (陕西话)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>语速</span>
+            <select id="ttsRate">
+              <option value="-10%">慢速 (-10%)</option>
+              <option value="+0%">标准 (+0%)</option>
+              <option value="+5%">微快 (+5%)</option>
+              <option value="+15%">较快 (+15%)</option>
+              <option value="+25%">极快 (+25%)</option>
+            </select>
+          </label>
+        </div>
+        <div id="customTtsBox" style="display:none;margin-top:6px;padding-top:8px;border-top:1px solid var(--card-border);">
+          <label class="field"><span>自定义 TTS URL (/v1/audio/speech)</span><input type="text" id="ttsCustomUrl" placeholder="http://127.0.0.1:9880/v1/audio/speech" /></label>
+          <div class="grid-3">
+            <label class="field"><span>API Key</span><input type="password" id="ttsCustomKey" placeholder="可选" /></label>
+            <label class="field"><span>Model</span><input type="text" id="ttsCustomModel" placeholder="tts-1" /></label>
+            <label class="field"><span>Voice</span><input type="text" id="ttsCustomVoice" placeholder="alloy / genie" /></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Agent 行动工具开关</span></div>
+        <div id="toolsGrid" class="grid-2"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>MCP 服务接入 (供外部 Agent 调用)</span>
+          <button class="btn secondary sm" onclick="copyMcpConfig()">复制配置</button>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">
+          HTTP JSON-RPC 端点：<code id="mcpUrlText" style="color:#93c5fd;"></code>
+        </div>
+        <pre id="mcpSnippet" style="font-size:11px;background:rgba(15,23,42,0.9);padding:10px;border-radius:10px;overflow-x:auto;color:#a5f3fc;margin:0;"></pre>
+      </div>
+    </section>
+
+    <!-- TAB 5: LOGS -->
+    <section id="tab-logs" class="tab-pane">
+      <div class="card">
+        <div class="card-title"><span>实时事件日志 (唤醒 / ASR / 拦截 / TTS)</span></div>
+        <div id="logBox" style="max-height:70vh;overflow-y:auto;"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button class="active" onclick="switchTab('chat', this)"><span class="ico">💬</span>对话</button>
+    <button onclick="switchTab('model', this)"><span class="ico">🧠</span>模型</button>
+    <button onclick="switchTab('tools', this)"><span class="ico">🛠</span>工具</button>
+    <button onclick="switchTab('memory', this)"><span class="ico">📝</span>记忆</button>
+    <button onclick="switchTab('speaker', this)"><span class="ico">📡</span>音箱</button>
+    <button onclick="switchTab('logs', this)"><span class="ico">📜</span>日志</button>
+  </nav>
+
+  <script>
+    let state = { config: null, chat_log: [], logs: [], lan_ip: '', port: 8765 };
+    let editingProfileId = '';
+    let fontScale = parseFloat(localStorage.getItem('genie_font_scale') || '1.18');
+
+    function applyFontScale() {
+      fontScale = Math.max(0.85, Math.min(1.55, Math.round(fontScale * 100) / 100));
+      document.documentElement.style.zoom = String(fontScale);
+      localStorage.setItem('genie_font_scale', String(fontScale));
+    }
+
+    function changeFontScale(delta) {
+      fontScale += delta;
+      applyFontScale();
+      toast('字号缩放：' + Math.round(fontScale * 100) + '%');
+    }
+    applyFontScale();
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(t._tm);
+      t._tm = setTimeout(() => t.style.display = 'none', 2400);
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (id === 'memory') loadMemory();
+      if (id === 'speaker') { loadVoiceprints(); loadGallery(); }
+    }
+
+    async function loadState() {
+      const r = await fetch('/api/state');
+      const d = await r.json();
+      state = d;
+      editingProfileId = d.config.active_profile;
+      renderAll();
+    }
+
+    function renderAll() {
+      const cfg = state.config;
+      if (!cfg) return;
+      document.getElementById('connDot').className = 'dot' + (state.connected ? ' on' : '');
+      document.getElementById('connSub').textContent = (state.connected ? '音箱在线 · ' : '等待连接 · ') + cfg.device.adb_target;
+      const ap = cfg.profiles[cfg.active_profile];
+      document.getElementById('activeModelPill').textContent = ap ? `${ap.name} · ${ap.model}` : '';
+
+      // Interception
+      document.getElementById('swInterceptIn').checked = cfg.interception.intercept_input;
+      document.getElementById('swInterceptOut').checked = cfg.interception.intercept_output;
+      updateModeBanner();
+
+      // Profiles
+      renderProfiles();
+      loadProfileToForm(editingProfileId);
+
+      // TTS
+      document.getElementById('ttsEngine').value = cfg.tts.engine || 'local';
+      document.getElementById('ttsLocalVoice').value = cfg.tts.local_voice || 'Microsoft Yaoyao';
+      document.getElementById('ttsVoice').value = cfg.tts.voice;
+      document.getElementById('ttsRate').value = cfg.tts.rate;
+      document.getElementById('ttsCustomUrl').value = cfg.tts.custom_url || '';
+      document.getElementById('ttsCustomKey').value = cfg.tts.custom_key || '';
+      document.getElementById('ttsCustomModel').value = cfg.tts.custom_model || 'tts-1';
+      document.getElementById('ttsCustomVoice').value = cfg.tts.custom_voice || 'alloy';
+      toggleCustomTtsFields();
+
+      // Tools (both compact grid & detailed Tools tab)
+      const labels = {
+        save_user_memory: ['📝 写入长期记忆', '自动把你的称呼、喜好和重要事实记到 USER.md / MEMORY.md'],
+        read_memory: ['📖 读取长期记忆', '查询 USER.md、MEMORY.md 或指定日期的历史对话日志'],
+        record_diet: ['🥗 记录饮食热量', '按餐次记录食物克重与估算热量，并汇总今日总卡路里'],
+        get_diet_summary: ['📊 查询今日热量', '查询今天或指定日期的饮食明细与累计热量'],
+        get_current_time: ['🕒 获取当前时间', '获取精确日期、时间和星期几'],
+        web_search: ['🌐 联网搜索', '实时搜索天气、新闻、百科、价格、食谱等公开网页信息'],
+        fetch_webpage: ['📄 抓取网页正文', '读取指定网址的纯文本内容放入上下文分析'],
+        capture_speaker_screen: ['📸 音箱截屏', '截取天猫精灵当前屏幕画面，支持视觉模型直接查看'],
+        take_camera_photo: ['📷 摄像头拍照', '调用天猫精灵前置摄像头拍照，让 AI 看到眼前画面'],
+        control_speaker: ['🎛 控制音箱硬件', '调音量、打开网易云音乐、切换桌面、打开设置或任意 App']
+      };
+      const tg = document.getElementById('toolsGrid');
+      const tdl = document.getElementById('toolsDetailList');
+      tg.innerHTML = '';
+      tdl.innerHTML = '';
+      const schemas = state.tool_schemas || [];
+      let enabledCount = 0;
+      Object.entries(cfg.tools_enabled).forEach(([k, v]) => {
+        if (v) enabledCount++;
+        const meta = labels[k] || [k, ''];
+        const div = document.createElement('div');
+        div.className = 'switch-box';
+        div.innerHTML = `<div><div class="lbl">${meta[0]}</div><div class="sub">${k}</div></div>
+          <label class="switch"><input type="checkbox" ${v ? 'checked' : ''} onchange="toggleTool('${k}', this.checked)" /><span class="slider"></span></label>`;
+        tg.appendChild(div);
+
+        const sch = schemas.find(s => s.function && s.function.name === k);
+        const desc = (sch && sch.function && sch.function.description) ? sch.function.description : meta[1];
+        const props = (sch && sch.function && sch.function.parameters && sch.function.parameters.properties) || {};
+        const reqList = (sch && sch.function && sch.function.parameters && sch.function.parameters.required) || [];
+        const paramKeys = Object.keys(props);
+        const paramHtml = paramKeys.length
+          ? paramKeys.map(pk => {
+              const p = props[pk];
+              const isReq = reqList.indexOf(pk) >= 0 ? ' <span style="color:#fda4af;">(必填)</span>' : '';
+              return `<div style="margin-top:4px;">• <code>${esc(pk)}</code> [${esc(p.type || 'string')}]${isReq}：${esc(p.description || '')}</div>`;
+            }).join('')
+          : '<div style="margin-top:4px;color:var(--muted);">无需参数，直接调用。</div>';
+
+        const card = document.createElement('div');
+        card.className = 'msg-card';
+        card.innerHTML = `
+          <div class="row" style="justify-content:space-between;align-items:flex-start;">
+            <div style="flex:1;padding-right:10px;">
+              <div style="font-size:14px;font-weight:700;color:#f8fafc;">${meta[0]} <span style="font-size:11px;color:var(--muted);font-weight:400;">(${k})</span></div>
+              <div style="font-size:12px;color:#cbd5e1;margin-top:3px;">${esc(meta[1] || desc)}</div>
+            </div>
+            <label class="switch"><input type="checkbox" ${v ? 'checked' : ''} onchange="toggleTool('${k}', this.checked)" /><span class="slider"></span></label>
+          </div>
+          <details style="margin-top:8px;font-size:12px;color:#93c5fd;">
+            <summary style="cursor:pointer;">查看工具详情与参数 Schema</summary>
+            <div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.85);color:#e2e8f0;line-height:1.5;">
+              <div><b>完整描述：</b>${esc(desc)}</div>
+              <div style="margin-top:4px;"><b>参数列表：</b>${paramHtml}</div>
+            </div>
+          </details>`;
+        tdl.appendChild(card);
+      });
+      const cntEl = document.getElementById('toolsCountBadge');
+      if (cntEl) cntEl.textContent = enabledCount + '/' + Object.keys(cfg.tools_enabled).length;
+
+      // MCP
+      const url = `http://${state.lan_ip || location.hostname}:${state.port}/mcp`;
+      document.getElementById('mcpUrlText').textContent = url;
+      document.getElementById('mcpSnippet').textContent = JSON.stringify({
+        mcpServers: {
+          "tmall-genie": {
+            command: "python",
+            args: ["C:\\Projects\\Capable\\tmall-genie-mod\\ai-server\\mcp_stdio.py"],
+            env: { GENIE_MCP_URL: url }
+          }
+        }
+      }, null, 2);
+
+      renderChatList();
+      renderLogs();
+    }
+
+    function updateModeBanner() {
+      const i = document.getElementById('swInterceptIn').checked;
+      const o = document.getElementById('swInterceptOut').checked;
+      const b = document.getElementById('modeBanner');
+      if (i && o) b.textContent = '全接管模式：天猫精灵识别 → 大模型思考与行动 → 音箱念出';
+      else if (i && !o) b.textContent = '旁听对比模式：原厂照常回答，大模型同步回复到控制台';
+      else if (!i && o) b.textContent = '静音原厂模式：不调用大模型，仅静音原厂播报';
+      else b.textContent = '纯原厂模式：完全交由原厂天猫精灵处理';
+    }
+
+    async function saveInterception() {
+      updateModeBanner();
+      const body = {
+        intercept_input: document.getElementById('swInterceptIn').checked,
+        intercept_output: document.getElementById('swInterceptOut').checked,
+      };
+      await fetch('/api/interception', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+      toast('拦截模式已生效');
+    }
+
+    function renderProfiles() {
+      const box = document.getElementById('profileChips');
+      box.innerHTML = '';
+      Object.entries(state.config.profiles).forEach(([pid, p]) => {
+        const b = document.createElement('button');
+        b.className = 'pchip' + (pid === editingProfileId ? ' active' : '');
+        b.textContent = (pid === state.config.active_profile ? '✓ ' : '') + p.name;
+        b.onclick = () => { editingProfileId = pid; renderProfiles(); loadProfileToForm(pid); };
+        box.appendChild(b);
+      });
+    }
+
+    function loadProfileToForm(pid) {
+      const p = state.config.profiles[pid];
+      if (!p) return;
+      document.getElementById('mName').value = p.name || '';
+      document.getElementById('mProvider').value = p.provider_type || 'custom';
+      document.getElementById('mModel').value = p.model || '';
+      document.getElementById('mBaseUrl').value = p.base_url || '';
+      document.getElementById('mApiKey').value = p.api_key || '';
+      document.getElementById('mThinking').value = p.thinking_mode || 'off';
+      document.getElementById('mEffort').value = p.reasoning_effort || 'medium';
+      document.getElementById('mTemp').value = p.temperature !== undefined ? p.temperature : 0.7;
+      document.getElementById('vTemp').textContent = p.temperature !== undefined ? p.temperature : 0.7;
+      document.getElementById('mTopP').value = p.top_p !== undefined ? p.top_p : 0.95;
+      document.getElementById('vTopP').textContent = p.top_p !== undefined ? p.top_p : 0.95;
+      document.getElementById('mMaxTokens').value = p.max_tokens !== undefined ? p.max_tokens : 1024;
+      document.getElementById('mMaxTurns').value = p.max_history_turns !== undefined ? p.max_history_turns : 12;
+      document.getElementById('mMaxSteps').value = p.max_agent_steps !== undefined ? p.max_agent_steps : 6;
+      document.getElementById('mPresPen').value = p.presence_penalty !== undefined ? p.presence_penalty : 0;
+      document.getElementById('mFreqPen').value = p.frequency_penalty !== undefined ? p.frequency_penalty : 0;
+      document.getElementById('mTimeout').value = p.timeout !== undefined ? p.timeout : 60;
+      document.getElementById('mVision').checked = !!p.supports_vision;
+      document.getElementById('mSysPrompt').value = p.system_prompt || '';
+      document.getElementById('mExtraBody').value = JSON.stringify(p.extra_body || {}, null, 2);
+    }
+
+    function readProfileFromForm() {
+      let extra = {};
+      try { extra = JSON.parse(document.getElementById('mExtraBody').value || '{}'); }
+      catch (e) { toast('extra_body JSON 格式有误'); return null; }
+      return {
+        name: document.getElementById('mName').value.trim(),
+        provider_type: document.getElementById('mProvider').value,
+        model: document.getElementById('mModel').value.trim(),
+        base_url: document.getElementById('mBaseUrl').value.trim(),
+        api_key: document.getElementById('mApiKey').value.trim(),
+        thinking_mode: document.getElementById('mThinking').value,
+        reasoning_effort: document.getElementById('mEffort').value,
+        temperature: parseFloat(document.getElementById('mTemp').value),
+        top_p: parseFloat(document.getElementById('mTopP').value),
+        max_tokens: parseInt(document.getElementById('mMaxTokens').value) || 1024,
+        max_history_turns: parseInt(document.getElementById('mMaxTurns').value) || 12,
+        max_agent_steps: parseInt(document.getElementById('mMaxSteps').value) || 6,
+        presence_penalty: parseFloat(document.getElementById('mPresPen').value) || 0,
+        frequency_penalty: parseFloat(document.getElementById('mFreqPen').value) || 0,
+        timeout: parseInt(document.getElementById('mTimeout').value) || 60,
+        supports_vision: document.getElementById('mVision').checked,
+        system_prompt: document.getElementById('mSysPrompt').value,
+        extra_body: extra,
+      };
+    }
+
+    async function saveModelProfile() {
+      const p = readProfileFromForm();
+      if (!p) return;
+      state.config.profiles[editingProfileId] = p;
+      state.config.active_profile = editingProfileId;
+      await fetch('/api/config', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(state.config) });
+      renderAll();
+      toast('模型配置已保存并启用');
+    }
+
+    async function testCurrentModel() {
+      const p = readProfileFromForm();
+      if (!p) return;
+      toast('正在测试模型连通性...');
+      const r = await fetch('/api/test-model', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ profile: p }) });
+      const d = await r.json();
+      if (d.ok) toast('测试成功: ' + d.reply);
+      else toast('失败: ' + (d.error || d.status));
+    }
+
+    function renderChatList() {
+      const box = document.getElementById('chatList');
+      if (!state.chat_log.length) {
+        box.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:13px;padding:24px 0;">对着音箱喊“天猫精灵”或在下方打字开始对话</div>';
+        return;
+      }
+      box.innerHTML = state.chat_log.map(c => {
+        const thinkHtml = c.thinking ? `<details class="think-box"><summary>深度思考过程 (${c.thinking.length} 字)</summary><div style="margin-top:6px;white-space:pre-wrap;">${esc(c.thinking)}</div></details>` : '';
+        const toolsHtml = (c.tools || []).map(t => `<span class="tool-chip">⚡ ${esc(t.name)}</span>`).join('');
+        const mediaHtml = (c.media || []).map(u => `<img class="media-thumb" src="${u}" />`).join('');
+        const spkBadge = c.speaker ? ` · 👤 ${esc(c.speaker)}` : '';
+        return `<div class="msg-card">
+          <div class="msg-meta"><span>${c.source === 'voice' ? '🎙 语音' : (c.source === 'mcp' ? '🔌 MCP' : '📱 控制台')}${spkBadge} · ${esc(c.model)}</span><span>${c.ts} · ${c.latency_ms}ms</span></div>
+          <div class="msg-user">问：${esc(c.user)}</div>
+          ${toolsHtml ? `<div>${toolsHtml}</div>` : ''}
+          ${thinkHtml}
+          <div class="msg-ai">${esc(c.assistant)}</div>
+          ${mediaHtml}
+        </div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendChat() {
+      const inp = document.getElementById('chatInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = '';
+      toast('AI 思考中...');
+      const r = await fetch('/api/chat', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ text, speak: document.getElementById('chkSpeakReply').checked })
+      });
+      const d = await r.json();
+      if (!d.ok) toast('发送失败');
+    }
+
+    async function clearChat() {
+      await fetch('/api/chat/clear', { method: 'POST' });
+      state.chat_log = [];
+      renderChatList();
+      toast('上下文已清空');
+    }
+
+    async function loadMemory() {
+      const r = await fetch('/api/memory');
+      const d = await r.json();
+      document.getElementById('edUserMd').value = d.user_md;
+      document.getElementById('edMemMd').value = d.memory_md;
+      document.getElementById('dailyLogView').textContent = d.today_daily || '今日暂无记录';
+      const total = d.diet_records.reduce((s, x) => s + Number(x.kcal || 0), 0);
+      document.getElementById('dietTotalBadge').textContent = `${total.toFixed(1)} kcal`;
+      const dl = document.getElementById('dietList');
+      if (!d.diet_records.length) {
+        dl.innerHTML = '暂无饮食记录';
+      } else {
+        dl.innerHTML = d.diet_records.map(r =>
+          `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--card-border);">
+            <div><b>${esc(r.meal)}</b> (${r.time}) · ${esc(r.items)} — <span style="color:#fcd34d;">${r.kcal} kcal</span></div>
+            <button class="btn danger sm" onclick="delDiet(${r.id})">删</button>
+          </div>`
+        ).join('');
+      }
+    }
+
+    async function saveMemoryFiles() {
+      await fetch('/api/memory', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ user_md: document.getElementById('edUserMd').value, memory_md: document.getElementById('edMemMd').value })
+      });
+      toast('长期记忆已保存');
+    }
+
+    async function delDiet(id) {
+      await fetch('/api/diet/' + id, { method: 'DELETE' });
+      loadMemory();
+    }
+
+    let vpPromptIdx = 0;
+    let vpPrompts = [];
+    async function loadVoiceprints() {
+      const r = await fetch('/api/voiceprints');
+      const d = await r.json();
+      document.getElementById('vpEnabled').checked = !!d.enabled;
+      vpPrompts = d.prompts || [];
+      if (vpPrompts.length) {
+        document.getElementById('vpPromptBox').textContent = '推荐朗读（3.5秒）：「' + vpPrompts[vpPromptIdx % vpPrompts.length] + '」';
+      }
+      const box = document.getElementById('vpList');
+      if (!d.speakers || !d.speakers.length) {
+        box.innerHTML = '尚未录入任何声纹，建议每人录入 3 段以上不同语句';
+      } else {
+        box.innerHTML = d.speakers.map(s =>
+          `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--card-border);">
+            <div><b>${esc(s.name)}</b> (${esc(s.role)}) · 已录 ${s.samples} 段</div>
+            <button class="btn danger sm" onclick="deleteVp('${esc(s.id)}')">删</button>
+          </div>`
+        ).join('');
+      }
+    }
+
+    async function saveVpSettings() {
+      await fetch('/api/voiceprints/settings', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ enabled: document.getElementById('vpEnabled').checked })
+      });
+      toast('声纹识别设置已更新');
+    }
+
+    async function enrollVp() {
+      const name = document.getElementById('vpName').value.trim();
+      const role = document.getElementById('vpRole').value.trim() || name;
+      if (!name) { toast('请先输入成员姓名'); return; }
+      toast('正在通过音箱录音 3.5 秒，请清晰朗读...');
+      const r = await fetch('/api/voiceprints/enroll', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ name, role })
+      });
+      const d = await r.json();
+      toast(d.ok ? d.message : ('录入失败: ' + d.error));
+      if (d.ok) { vpPromptIdx++; loadVoiceprints(); }
+    }
+
+    async function identifyVp() {
+      toast('请对着音箱说话 3 秒进行声纹测试...');
+      const r = await fetch('/api/voiceprints/identify', { method: 'POST' });
+      const d = await r.json();
+      if (d.ok) toast(`识别结果：${d.speaker} (相似度 ${Math.round((d.score || 0)*100)}%)`);
+      else toast('识别失败: ' + d.error);
+    }
+
+    async function deleteVp(sid) {
+      await fetch('/api/voiceprints/' + encodeURIComponent(sid), { method: 'DELETE' });
+      loadVoiceprints();
+    }
+
+    async function loadGallery() {
+      const box = document.getElementById('galleryGrid');
+      if (!box) return;
+      const r = await fetch('/api/gallery');
+      const d = await r.json();
+      if (!d.items || !d.items.length) {
+        box.innerHTML = '<div style="grid-column:1/-1;font-size:12px;color:var(--muted);">暂无照片或截屏，点上方“拍照”或“截屏”即可保存</div>';
+        return;
+      }
+      box.innerHTML = d.items.map(it =>
+        `<div style="background:rgba(15,23,42,0.85);border:1px solid var(--card-border);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px;">
+          <a href="${it.url}" target="_blank"><img src="${it.url}" style="width:100%;height:84px;object-fit:cover;border-radius:6px;display:block;" /></a>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--muted);">
+            <span>${it.kind === 'photo' ? '📷' : '📸'} ${it.ts}</span>
+            <button class="btn danger sm" style="padding:2px 6px;font-size:10px;" onclick="delGallery('${esc(it.name)}')">删</button>
+          </div>
+        </div>`
+      ).join('');
+    }
+
+    async function delGallery(name) {
+      await fetch('/api/gallery/' + encodeURIComponent(name), { method: 'DELETE' });
+      loadGallery();
+    }
+
+    async function speakerAction(action, value = '') {
+      toast('执行中: ' + action);
+      const r = await fetch('/api/speaker/control', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ action, value: String(value) })
+      });
+      const d = await r.json();
+      if (d.url) {
+        const img = document.getElementById('previewImg');
+        img.src = d.url + '?t=' + Date.now();
+        img.style.display = 'block';
+        toast('画面已更新');
+      } else if (d.ok) {
+        toast(d.action || '操作成功');
+      } else {
+        toast(d.error || '操作失败');
+      }
+    }
+
+    async function speakDirect() {
+      const inp = document.getElementById('speakDirectInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = '';
+      toast('合成语音并推送音箱...');
+      await fetch('/api/speak', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ text }) });
+    }
+
+    function toggleCustomTtsFields() {
+      const box = document.getElementById('customTtsBox');
+      if (box) box.style.display = document.getElementById('ttsEngine').value === 'custom' ? 'block' : 'none';
+    }
+
+    async function saveTts() {
+      state.config.tts.engine = document.getElementById('ttsEngine').value;
+      state.config.tts.local_voice = document.getElementById('ttsLocalVoice').value;
+      state.config.tts.voice = document.getElementById('ttsVoice').value;
+      state.config.tts.rate = document.getElementById('ttsRate').value;
+      state.config.tts.custom_url = document.getElementById('ttsCustomUrl').value.trim();
+      state.config.tts.custom_key = document.getElementById('ttsCustomKey').value.trim();
+      state.config.tts.custom_model = document.getElementById('ttsCustomModel').value.trim();
+      state.config.tts.custom_voice = document.getElementById('ttsCustomVoice').value.trim();
+      await fetch('/api/config', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(state.config) });
+      toast('TTS 配置已保存');
+    }
+
+    async function previewTts() {
+      await saveTts();
+      toast('正在合成试听语音...');
+      const r = await fetch('/api/speak', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ text: '你好主人，这是当前语音引擎的试听效果，反应是不是快多了？' })
+      });
+      const d = await r.json();
+      if (d.ok) toast(`播报完成 (${d.engine}, ${d.tts_ms}ms)`);
+    }
+
+    async function toggleTool(name, checked) {
+      state.config.tools_enabled[name] = checked;
+      await fetch('/api/config', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(state.config) });
+      renderAll();
+      toast(`${name} 已${checked ? '启用' : '关闭'}`);
+    }
+
+    async function setAllTools(enabled) {
+      Object.keys(state.config.tools_enabled).forEach(k => { state.config.tools_enabled[k] = enabled; });
+      await fetch('/api/config', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(state.config) });
+      renderAll();
+      toast(enabled ? '已开启全部工具' : '已关闭全部工具');
+    }
+
+    function copyMcpConfig() {
+      navigator.clipboard.writeText(document.getElementById('mcpSnippet').textContent);
+      toast('MCP 配置已复制');
+    }
+
+    function renderLogs() {
+      const box = document.getElementById('logBox');
+      box.innerHTML = state.logs.slice().reverse().map(l =>
+        `<div class="log-line"><span class="log-tag t-${l.type}">${l.ts} ${l.type}</span>${esc(l.text || l.msg || JSON.stringify(l))}</div>`
+      ).join('');
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function connectWS() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${location.host}/ws`);
+      ws.onmessage = e => {
+        const msg = JSON.parse(e.data);
+        if (msg.event === 'init') {
+          state.connected = msg.connected;
+          state.config = msg.config;
+          state.chat_log = msg.chat_log || [];
+          state.logs = msg.logs || [];
+          state.lan_ip = msg.lan_ip;
+          renderAll();
+        } else if (msg.event === 'config') {
+          state.config = msg.config;
+          renderAll();
+        } else if (msg.event === 'chat') {
+          state.chat_log.push(msg.record);
+          renderChatList();
+        } else if (msg.event === 'chat_cleared') {
+          state.chat_log = [];
+          renderChatList();
+        } else if (msg.event === 'log') {
+          state.logs.push(msg.data);
+          if (msg.data.type === 'status') {
+            state.connected = !!msg.data.connected;
+            document.getElementById('connDot').className = 'dot' + (state.connected ? ' on' : '');
+          }
+          if (msg.data.type === 'asr_partial' || msg.data.type === 'asr_final') {
+            document.getElementById('liveAsrHint').textContent = '听到: ' + (msg.data.text || '');
+          }
+          renderLogs();
+        }
+      };
+      ws.onclose = () => setTimeout(connectWS, 2500);
+    }
+
+    loadState();
+    connectWS();
+  </script>
+</body>
+</html>
