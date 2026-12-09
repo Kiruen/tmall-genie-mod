@@ -5,7 +5,7 @@ $build = "$proj\build"
 $sdk = "$env:LOCALAPPDATA\Android\Sdk"
 $androidJar = "$sdk\platforms\android-30\android.jar"
 $bt = "$sdk\build-tools\34.0.0"
-$device = "192.168.0.135:5555"
+$device = "55LVBYMRRWFEVGSK"
 
 New-Item -ItemType Directory -Force -Path "$build\classes", "$build\dex" | Out-Null
 
@@ -18,8 +18,9 @@ javac -source 8 -target 8 -encoding UTF-8 -classpath $androidJar -d "$build\clas
 $classFiles = Get-ChildItem -Path "$build\classes" -Recurse -Filter "*.class" | ForEach-Object { $_.FullName }
 & "$bt\d8.bat" --min-api 24 --lib $androidJar --output "$build\dex" @classFiles
 
-# 3. Link manifest into base APK
-& "$bt\aapt2.exe" link -o "$build\unsigned.apk" -I $androidJar --manifest "$proj\AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 27
+# 3. Compile res & link manifest into base APK
+& "$bt\aapt2.exe" compile --dir "$proj\res" -o "$build\res.zip"
+& "$bt\aapt2.exe" link -o "$build\unsigned.apk" -I $androidJar --manifest "$proj\AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 27 "$build\res.zip"
 
 # 4. Add classes.dex into APK
 python -c "import zipfile; z = zipfile.ZipFile(r'$build\unsigned.apk', 'a'); z.write(r'$build\dex\classes.dex', 'classes.dex'); z.close()"
