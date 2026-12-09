@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from agent.alarms import alarm_manager
 from agent.config import BASE_DIR, config_store
 from agent.engine import agent_engine
 from agent.memory import memory_store
@@ -64,11 +65,22 @@ async def on_startup():
     bridge.start_listener(_main_loop)
     capclip_client.start()
 
+    async def _on_alarm_trigger(item: Dict[str, Any]):
+        kind = item.get("kind", "alarm")
+        note = item.get("note", "时间到了")
+        prefix = "计时结束，" if kind == "timer" else ("备忘提醒，" if kind == "reminder" else "闹钟响了，")
+        await broadcast_ws({"event": "alarm_trigger", "item": item})
+        await bridge.speak(f"主人，{prefix}{note}")
+
+    alarm_manager.on_trigger = _on_alarm_trigger
+    alarm_manager.start()
+
 
 @app.on_event("shutdown")
 async def on_shutdown():
     bridge.stop_listener()
     await capclip_client.stop()
+    await alarm_manager.stop()
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -239,9 +251,38 @@ async def api_dashboard():
         "voiceprints_count": len(vp.get("speakers", [])),
         "today_diet": {"kcal": diet_kcal, "count": len(diet), "latest": diet[-1] if diet else None},
         "capclip": capclip_client.get_status(),
+        "alarms": alarm_manager.get_summary(),
         "lan_ip": get_local_lan_ip(bridge.target().split(":")[0]),
         "port": config_store.data["device"].get("server_port", 8765),
     }
+
+
+@app.get("/api/alarms")
+async def api_alarms_list():
+    return {"items": alarm_manager.list_items(), "summary": alarm_manager.get_summary()}
+
+
+@app.post("/api/alarms")
+async def api_alarms_create(body: Dict[str, Any]):
+    kind = body.get("kind", "alarm")
+    if kind == "timer":
+        it = alarm_manager.add_timer(int(body.get("duration_sec", 60)), body.get("note", "倒计时"))
+    elif kind == "reminder":
+        it = alarm_manager.add_reminder(body.get("run_at", ""), body.get("note", "备忘提醒"))
+    else:
+        it = alarm_manager.add_alarm(body.get("time", "08:00"), body.get("note", "闹钟提醒"), body.get("repeat", "once"))
+    return {"ok": True, "item": it}
+
+
+@app.post("/api/alarms/{item_id}/toggle")
+async def api_alarms_toggle(item_id: str):
+    it = alarm_manager.toggle_item(item_id)
+    return {"ok": bool(it), "item": it}
+
+
+@app.delete("/api/alarms/{item_id}")
+async def api_alarms_delete(item_id: str):
+    return {"ok": alarm_manager.delete_item(item_id)}
 
 
 @app.get("/api/capclip")

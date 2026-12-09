@@ -304,9 +304,12 @@
             <span>🕒 桌面时钟 & 系统监控</span>
             <span id="lanBadge" class="badge green">在线</span>
           </div>
-          <div class="clock-main">
-            <span id="hm" class="clock-hm">--:--</span>
-            <span id="sec" class="clock-sec">:--</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div class="clock-main">
+              <span id="hm" class="clock-hm">--:--</span>
+              <span id="sec" class="clock-sec">:--</span>
+            </div>
+            <button id="alarmBtn" class="mini-btn" onclick="openAlarmModal()" style="padding:6px 10px;font-size:12px;border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.16);color:#fde68a;">⏰ 闹钟</button>
           </div>
           <div id="dateStr" class="clock-date">加载中...</div>
           <div id="weatherBar" class="info-pill" onclick="openWeatherModal()">🌤️ 天气加载中... (点看3天预报)</div>
@@ -504,6 +507,18 @@
             } else {
               stCc.textContent = '📋 Capclip 重连中';
               stCc.className = 'st-pill warn';
+            }
+          }
+          const al = d.alarms || {};
+          const ab = document.getElementById('alarmBtn');
+          if (ab) {
+            if (al.next_timer_sec != null) {
+              const mm = Math.floor(al.next_timer_sec / 60), ss = al.next_timer_sec % 60;
+              ab.textContent = '⏱ ' + mm + ':' + String(ss).padStart(2, '0');
+            } else if (al.active_count > 0) {
+              ab.textContent = '⏰ ' + al.active_count + ' 项';
+            } else {
+              ab.textContent = '⏰ 闹钟';
             }
           }
 
@@ -736,6 +751,62 @@
       const d = await r.json();
       toast(d.ok ? '照片已发送到同步组' : ('发送失败: ' + (d.error || '')));
       setTimeout(openCapclipModal, 700);
+    }
+
+    async function openAlarmModal() {
+      const res = await fetch('/api/alarms');
+      const data = await res.json();
+      const items = data.items || [];
+      const presets = [60, 180, 300, 600, 900, 1800].map(sec =>
+        `<button class="mini-btn" onclick="quickTimer(${sec})">⏱ ${sec/60}分</button>`
+      ).join('');
+      const formHtml = `
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+          <span style="font-size:12px;color:var(--muted);">快捷倒计时:</span>${presets}
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <input id="alTime" type="time" value="07:30" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.85);color:#fff;font-size:13px;" />
+          <select id="alRep" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.85);color:#fff;font-size:13px;">
+            <option value="once">仅一次</option>
+            <option value="daily">每天</option>
+            <option value="weekdays">工作日</option>
+          </select>
+          <input id="alNote" placeholder="备忘/提醒内容（到点会语音播报）" style="flex:1;min-width:180px;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.85);color:#fff;font-size:13px;" />
+          <button class="mini-btn" style="background:#2563eb;border-color:#60a5fa;" onclick="addAlarmFromUI()">＋ 添加闹钟</button>
+        </div>
+      `;
+      const listHtml = items.length ? items.slice().reverse().map(it => {
+        const tag = it.kind === 'timer' ? ('⏱ 剩余 ' + (it.remaining_sec || 0) + '秒')
+          : (it.kind === 'reminder' ? ('📌 ' + esc(it.run_at)) : ('⏰ ' + esc(it.time) + ' · ' + ({once:'一次',daily:'每天',weekdays:'工作日'}[it.repeat] || '一次')));
+        return `<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;margin-bottom:6px;border-radius:10px;background:rgba(30,41,59,0.68);border:1px solid var(--border);opacity:${it.enabled?1:0.5};">
+          <div>
+            <div style="font-weight:700;color:#fde68a;font-size:14px;">${tag}</div>
+            <div style="font-size:13px;color:#e2e8f0;margin-top:2px;">📝 ${esc(it.note)}</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="mini-btn" onclick="fetch('/api/alarms/${esc(it.id)}/toggle',{method:'POST'}).then(openAlarmModal)">${it.enabled?'已开':'已关'}</button>
+            <button class="mini-btn" style="color:#fda4af;" onclick="fetch('/api/alarms/${esc(it.id)}',{method:'DELETE'}).then(openAlarmModal)">删</button>
+          </div>
+        </div>`;
+      }).join('') : '<div style="text-align:center;color:var(--muted);padding:16px;">暂无闹钟/提醒/计时，可直接对音箱说“定一个5分钟计时器”或“明早7点半提醒我带伞”</div>';
+      showModal('⏰ 闹钟 · 备忘提醒 · 计时器', formHtml + listHtml, '🔄 刷新', openAlarmModal);
+    }
+
+    async function quickTimer(sec) {
+      await fetch('/api/alarms', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({kind:'timer', duration_sec: sec, note: (sec/60) + '分钟计时'}) });
+      toast('已开启 ' + (sec/60) + ' 分钟倒计时');
+      refreshData();
+      openAlarmModal();
+    }
+
+    async function addAlarmFromUI() {
+      const t = document.getElementById('alTime').value || '08:00';
+      const rep = document.getElementById('alRep').value || 'once';
+      const note = document.getElementById('alNote').value.trim() || '闹钟时间到了';
+      await fetch('/api/alarms', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({kind:'alarm', time: t, repeat: rep, note}) });
+      toast('闹钟已添加');
+      refreshData();
+      openAlarmModal();
     }
 
     async function toggleIntercept(which) {

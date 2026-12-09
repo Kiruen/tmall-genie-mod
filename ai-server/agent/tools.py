@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Tuple
 
 import httpx
 
+from agent.alarms import alarm_manager
 from agent.config import config_store
 from agent.memory import memory_store
 from bridge.adb_bridge import bridge
@@ -150,6 +151,29 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "manage_alarm_timer",
+            "description": "管理音箱的闹钟、备忘提醒与倒计时（支持添加/查询/开关/删除，到点自动语音播报备忘内容）。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["add_alarm", "add_reminder", "add_timer", "list", "delete", "toggle", "clear_timers"],
+                        "description": "操作类型",
+                    },
+                    "time": {"type": "string", "description": "闹钟时间 HH:MM 或提醒时间 YYYY-MM-DD HH:MM"},
+                    "duration_sec": {"type": "integer", "description": "倒计时秒数（如 5分钟=300）"},
+                    "note": {"type": "string", "description": "备忘/提醒内容（到点会语音播报）"},
+                    "repeat": {"type": "string", "enum": ["once", "daily", "weekdays"], "description": "闹钟重复规则"},
+                    "id": {"type": "string", "description": "要删除或开关的条目ID"},
+                },
+                "required": ["action"],
+            },
+        },
+    },
 ]
 
 
@@ -256,5 +280,25 @@ async def execute_tool(name: str, args: Dict[str, Any]) -> Tuple[Dict[str, Any],
     if name == "control_speaker":
         res = await asyncio.to_thread(bridge.control, args.get("action", ""), args.get("value", ""))
         return res, ""
+
+    if name == "manage_alarm_timer":
+        act = args.get("action", "list")
+        if act == "add_alarm":
+            it = alarm_manager.add_alarm(args.get("time", "08:00"), args.get("note", "闹钟提醒"), args.get("repeat", "once"))
+            return {"ok": True, "item": it}, ""
+        if act == "add_reminder":
+            it = alarm_manager.add_reminder(args.get("time", ""), args.get("note", "备忘提醒"))
+            return {"ok": True, "item": it}, ""
+        if act == "add_timer":
+            it = alarm_manager.add_timer(int(args.get("duration_sec", 60)), args.get("note", "倒计时"))
+            return {"ok": True, "item": it}, ""
+        if act == "delete":
+            return {"ok": alarm_manager.delete_item(args.get("id", ""))}, ""
+        if act == "toggle":
+            it = alarm_manager.toggle_item(args.get("id", ""))
+            return {"ok": bool(it), "item": it}, ""
+        if act == "clear_timers":
+            return {"ok": True, "removed": alarm_manager.clear_kind("timer")}, ""
+        return {"ok": True, "items": alarm_manager.list_items()}, ""
 
     return {"ok": False, "error": f"Unknown tool: {name}"}, ""
