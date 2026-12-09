@@ -31,6 +31,7 @@ public class AudioCommandReceiver extends BroadcastReceiver {
         AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
 
         if ("android.intent.action.BOOT_COMPLETED".equals(action)) {
+            RtspServerService.ensureStarted(context);
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 Intent home = new Intent(context, MainActivity.class);
                 home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

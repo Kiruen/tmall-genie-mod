@@ -59,6 +59,10 @@
         </receiver>
 
         <service
+            android:name=".RtspServerService"
+            android:exported="false" />
+
+        <service
             android:name=".NavBarService"
             android:label="极简桌面三键导航条"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
