@@ -20,6 +20,7 @@ import android.os.HandlerThread;
 import android.os.IBinder;
 import android.util.Base64;
 import android.util.Log;
+import android.util.Range;
 import android.view.Surface;
 
 import java.io.BufferedReader;
@@ -54,8 +55,8 @@ public class RtspServerService extends Service {
     private static final int WIDTH = 640;
     private static final int HEIGHT = 480;
     private static final int FPS = 15;
-    private static final int BITRATE = 800_000;
-    private static final int MAX_RTP_PAYLOAD = 1300;
+    private static final int BITRATE = 520_000;
+    private static final int MAX_RTP_PAYLOAD = 1360;
 
     private volatile boolean serverRunning = false;
     private ServerSocket serverSocket;
@@ -142,6 +143,7 @@ public class RtspServerService extends Service {
                 while (serverRunning) {
                     Socket sock = serverSocket.accept();
                     sock.setTcpNoDelay(true);
+                    sock.setSendBufferSize(256 * 1024);
                     new Thread(new RtspClient(sock), "rtsp-client").start();
                 }
             } catch (Throwable t) {
@@ -169,7 +171,8 @@ public class RtspServerService extends Service {
                 fmt.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
                 fmt.setInteger(MediaFormat.KEY_BIT_RATE, BITRATE);
                 fmt.setInteger(MediaFormat.KEY_FRAME_RATE, FPS);
-                fmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
+                fmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+                fmt.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR);
 
                 encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
                 encoder.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
@@ -193,7 +196,8 @@ public class RtspServerService extends Service {
                         }
                     }
                 }
-                cm.openCamera(camId, new CameraDevice.StateCallback() {
+                final String selectedCamId = camId;
+                cm.openCamera(selectedCamId, new CameraDevice.StateCallback() {
                     @Override
                     public void onOpened(CameraDevice camera) {
                         cameraDevice = camera;
@@ -201,6 +205,22 @@ public class RtspServerService extends Service {
                             CaptureRequest.Builder b = camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
                             b.addTarget(encoderSurface);
                             b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
+                            try {
+                                CameraCharacteristics cc = cm.getCameraCharacteristics(selectedCamId);
+                                Range<Integer>[] ranges = cc.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+                                if (ranges != null) {
+                                    Range<Integer> best = null;
+                                    for (Range<Integer> r : ranges) {
+                                        if (r.getUpper() <= 20 && (best == null || r.getUpper() > best.getUpper())) {
+                                            best = r;
+                                        }
+                                    }
+                                    if (best != null) {
+                                        b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, best);
+                                        Log.i(TAG, "Locked FPS range: " + best);
+                                    }
+                                }
+                            } catch (Throwable ignored) {}
                             camera.createCaptureSession(Collections.singletonList(encoderSurface), new CameraCaptureSession.StateCallback() {
                                 @Override
                                 public void onConfigured(CameraCaptureSession session) {
@@ -362,7 +382,7 @@ public class RtspServerService extends Service {
         private int rtpSeq = 1;
         private final int ssrc = (int) (System.nanoTime() & 0x7FFFFFFF);
         private final String sessionId = String.valueOf(100000 + (Math.abs((int) System.nanoTime()) % 899999));
-        private final LinkedBlockingQueue<byte[]> sendQueue = new LinkedBlockingQueue<>(80);
+        private final LinkedBlockingQueue<byte[]> sendQueue = new LinkedBlockingQueue<>(320);
         private Thread senderThread;
         private boolean sentFirstKeyframe = false;
 
