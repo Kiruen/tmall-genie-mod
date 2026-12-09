@@ -2,7 +2,10 @@ package com.capable.geniehome;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -67,6 +70,21 @@ public class MainActivity extends Activity {
                 Intent i = new Intent(MainActivity.this, ConsoleWebActivity.class);
                 i.putExtra("url", url);
                 startActivity(i);
+            });
+        }
+
+        @JavascriptInterface
+        public void copyText(final String text) {
+            runOnUiThread(() -> {
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("Capclip", text == null ? "" : text));
+                        Toast.makeText(MainActivity.this, "已复制到剪贴板", Toast.LENGTH_SHORT).show();
+                    }
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "复制失败", Toast.LENGTH_SHORT).show();
+                }
             });
         }
 

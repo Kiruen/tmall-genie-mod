@@ -707,17 +707,67 @@
           <button class="mini-btn" style="background:#10b981;border-color:#34d399;color:#022c22;" onclick="capclipSendText()">发送文字</button>
         </div>
       `;
-      const listHtml = hist.length ? hist.map(it => `
-        <div style="padding:8px 10px;margin-bottom:6px;border-radius:10px;background:rgba(30,41,59,0.65);border:1px solid var(--border);">
-          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px;">
+      const listHtml = hist.length ? hist.map((it, idx) => `
+        <div class="cc-item" data-ccidx="${idx}" oncontextmenu="event.preventDefault();openCapclipItemMenu(${idx})" ontouchstart="ccStartPress(${idx})" ontouchend="ccEndPress()" ontouchcancel="ccEndPress()" style="padding:8px 10px;margin-bottom:6px;border-radius:10px;background:rgba(30,41,59,0.65);border:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);margin-bottom:4px;">
             <span>[${esc(it.kind)}] ${esc(it.from || '设备')} · ${esc(it.ts)}</span>
-            <span style="color:#93c5fd;cursor:pointer;" onclick="fetch('/api/speaker/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'speak',value:${JSON.stringify(it.text || '')}})});toast('正在朗读')">🔊 朗读</span>
+            <div style="display:flex;gap:10px;">
+              <span style="color:#6ee7b7;cursor:pointer;" onclick="event.stopPropagation();copyTextSafe(ccHist[${idx}].text)">📋 复制</span>
+              <span style="color:#93c5fd;cursor:pointer;" onclick="event.stopPropagation();speakTextSafe(ccHist[${idx}].text)">🔊 朗读</span>
+            </div>
           </div>
           <div style="font-size:13px;color:#f8fafc;word-break:break-word;">${esc(it.text)}</div>
           ${it.image_url ? ('<img src="' + it.image_url + '" style="margin-top:6px;max-height:140px;border-radius:8px;display:block;" />') : ''}
         </div>
       `).join('') : '<div style="text-align:center;color:var(--muted);padding:18px;">暂无同步记录，在手机 Capclip 发一条文字或图片试试</div>';
+      window.ccHist = hist;
       showModal('📋 Capclip 跨端同步', cfgHtml + listHtml, '🔄 刷新', openCapclipModal);
+    }
+
+    let ccPressTimer = null;
+    function ccStartPress(idx) {
+      clearTimeout(ccPressTimer);
+      ccPressTimer = setTimeout(() => openCapclipItemMenu(idx), 420);
+    }
+    function ccEndPress() { clearTimeout(ccPressTimer); }
+
+    function copyTextSafe(txt) {
+      txt = String(txt || '');
+      if (window.GenieNative && window.GenieNative.copyText) {
+        window.GenieNative.copyText(txt);
+        toast('已复制到音箱剪贴板');
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => toast('已复制')).catch(() => {});
+        return;
+      }
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); toast('已复制'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function speakTextSafe(txt) {
+      fetch('/api/speaker/control', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'speak', value: String(txt || '')})
+      });
+      toast('正在朗读');
+    }
+
+    function openCapclipItemMenu(idx) {
+      const it = (window.ccHist || [])[idx];
+      if (!it) return;
+      const html = `
+        <div style="padding:10px 12px;border-radius:10px;background:rgba(30,41,59,0.75);border:1px solid var(--border);margin-bottom:12px;font-size:13px;word-break:break-word;">${esc(it.text)}</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="mini-btn" style="flex:1;padding:10px;background:#059669;border-color:#34d399;" onclick="copyTextSafe(ccHist[${idx}].text);openCapclipModal()">📋 复制内容</button>
+          <button class="mini-btn" style="flex:1;padding:10px;background:#2563eb;border-color:#60a5fa;" onclick="speakTextSafe(ccHist[${idx}].text);openCapclipModal()">🔊 语音朗读</button>
+          <button class="mini-btn" style="flex:1;padding:10px;" onclick="fetch('/api/capclip/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'text',text:ccHist[${idx}].text,kind:'clip'})}).then(()=>{toast('已重发到同步组');openCapclipModal();})">📤 重发到同步组</button>
+        </div>
+      `;
+      showModal('📋 条目操作菜单', html, '← 返回列表', openCapclipModal);
     }
 
     async function capclipToggle(en) {
