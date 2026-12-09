@@ -59,11 +59,11 @@ def try_fastpath(text: str) -> Optional[Dict[str, Any]]:
     if t in ("上一首", "上一曲"):
         bridge.media_key("prev")
         return {"tool": "fast_media", "reply": "好的，上一首。", "silent": True}
-    if t in ("暂停", "暂停播放", "停止播放", "别放了"):
-        bridge.media_key("play_pause")
+    if t in ("暂停", "暂停播放", "停止播放", "别放了", "停一下"):
+        bridge.media_key("pause")
         return {"tool": "fast_media", "reply": "已暂停。", "silent": True}
-    if t in ("继续播放", "恢复播放", "继续听"):
-        bridge.media_key("play_pause")
+    if t in ("播放", "开始播放", "播放开始", "继续播放", "恢复播放", "继续听", "继续", "播放音乐", "继续放歌"):
+        bridge.media_key("play")
         return {"tool": "fast_media", "reply": "继续播放。", "silent": True}
 
     # 4. App / Home shortcuts

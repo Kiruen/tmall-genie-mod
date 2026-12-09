@@ -579,7 +579,7 @@ class GenieBridge:
             if "com.alibaba.ailabs.genie.smartapp" in out and "state=3" in out:
                 self._speaker_http("/mute_stock")
                 return {"ok": True, "key": "stop_stock_music"}
-        codes = {"prev": 88, "play_pause": 85, "next": 87, "stop": 86}
+        codes = {"prev": 88, "play_pause": 85, "play": 126, "pause": 127, "next": 87, "stop": 86}
         code = codes.get(key)
         if not code:
             return {"ok": False, "error": "invalid media key"}
