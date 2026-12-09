@@ -392,7 +392,7 @@
           <div id="mediaPkg" class="media-pkg">支持洛雪 / 网易云控制</div>
           <div class="media-ctrls">
             <div class="m-btn" onclick="mediaKey('prev')">⏮</div>
-            <div class="m-btn play" onclick="mediaKey('play_pause')">⏯</div>
+            <div id="btnMediaPlay" class="m-btn play" onclick="toggleMediaPlay()">▶</div>
             <div class="m-btn" onclick="mediaKey('next')">⏭</div>
           </div>
         </div>
@@ -559,8 +559,11 @@
           }
           document.getElementById('mediaPkg').textContent = med.package ? ('来源：' + med.package) : '支持洛雪 / 网易云控制';
           const ms = document.getElementById('mediaState');
-          ms.textContent = med.playing ? '播放中' : '空闲';
-          ms.className = 'badge' + (med.playing ? ' green' : '');
+          mediaPlaying = !!med.playing;
+          ms.textContent = mediaPlaying ? '播放中' : '空闲';
+          ms.className = 'badge' + (mediaPlaying ? ' green' : '');
+          const bp = document.getElementById('btnMediaPlay');
+          if (bp) bp.textContent = mediaPlaying ? '⏸' : '▶';
         }
 
         curInter = d.interception || curInter;
@@ -912,6 +915,17 @@
         method: 'POST', headers: {'Content-Type':'application/json'},
         body: JSON.stringify({ action: 'volume', value: String(curVol) })
       });
+    }
+
+    let mediaPlaying = false;
+    async function toggleMediaPlay() {
+      const nextKey = mediaPlaying ? 'pause' : 'play';
+      mediaPlaying = !mediaPlaying;
+      const bp = document.getElementById('btnMediaPlay');
+      if (bp) bp.textContent = mediaPlaying ? '⏸' : '▶';
+      const ms = document.getElementById('mediaState');
+      if (ms) { ms.textContent = mediaPlaying ? '播放中' : '空闲'; ms.className = 'badge' + (mediaPlaying ? ' green' : ''); }
+      await mediaKey(nextKey);
     }
 
     async function mediaKey(key) {
