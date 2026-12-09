@@ -56,6 +56,7 @@ class GenieBridge:
         self.last_speaker_info: Optional[Dict[str, Any]] = None
         self.saved_volume: Optional[int] = None
         self._last_net: Optional[tuple] = None
+        self._active_serial: Optional[str] = None
         self._pending_uploads: Dict[str, threading.Event] = {}
         self._upload_paths: Dict[str, Path] = {}
         self.event_callback: Optional[Callable[[Dict[str, Any]], None]] = None
@@ -66,7 +67,10 @@ class GenieBridge:
         self.logs: List[Dict[str, Any]] = []
 
     def target(self) -> str:
-        return config_store.data["device"]["adb_target"]
+        return self._active_serial or config_store.data["device"]["adb_target"]
+
+    def speaker_ip(self) -> str:
+        return config_store.data["device"]["adb_target"].split(":")[0]
 
     def _emit(self, event_type: str, data: Dict[str, Any]):
         entry = {
@@ -92,16 +96,33 @@ class GenieBridge:
 
     def ensure_connected(self) -> bool:
         try:
+            cfg_target = config_store.data["device"]["adb_target"]
+            devs = subprocess.run(
+                ["adb", "devices"],
+                capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=5,
+            ).stdout
+            online = []
+            for ln in devs.splitlines()[1:]:
+                parts = ln.strip().split()
+                if len(parts) >= 2 and parts[1] == "device":
+                    online.append(parts[0])
+            if cfg_target in online:
+                self._active_serial = cfg_target
+                self.connected = True
+                return True
+            usb = [s for s in online if ":" not in s]
+            if usb:
+                self._active_serial = usb[0]
+                self.connected = True
+                return True
             res = subprocess.run(
-                ["adb", "connect", self.target()],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="ignore",
-                timeout=8,
+                ["adb", "connect", cfg_target],
+                capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=8,
             )
             out = (res.stdout or "") + (res.stderr or "")
-            ok = "connected" in out.lower() or "already connected" in out.lower()
+            ok = ("connected" in out.lower() or "already connected" in out.lower()) and "offline" not in out.lower()
+            if ok:
+                self._active_serial = cfg_target
             self.connected = ok
             return ok
         except Exception as e:
@@ -275,7 +296,7 @@ class GenieBridge:
         return t.strip()
 
     def _speaker_http(self, path_and_query: str, timeout: float = 1.2) -> Optional[Dict[str, Any]]:
-        ip = self.target().split(":")[0]
+        ip = self.speaker_ip()
         try:
             with urllib.request.urlopen(f"http://{ip}:8766{path_and_query}", timeout=timeout) as r:
                 return _json.loads(r.read().decode("utf-8"))
