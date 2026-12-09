@@ -26,6 +26,25 @@ app.mount("/media/files", StaticFiles(directory=str(MEDIA_DIR)), name="files")
 
 ws_clients: Set[WebSocket] = set()
 _main_loop: asyncio.AbstractEventLoop | None = None
+_bg_metrics: Dict[str, Any] = {"connected": False}
+_bg_task: asyncio.Task | None = None
+
+
+async def _background_poller():
+    global _bg_metrics
+    tick = 0
+    while True:
+        try:
+            _bg_metrics = await asyncio.to_thread(bridge.get_system_metrics)
+            if tick % 120 == 0:
+                asyncio.create_task(_fetch_weather())
+                asyncio.create_task(_fetch_news())
+            tick += 1
+        except asyncio.CancelledError:
+            break
+        except Exception:
+            pass
+        await asyncio.sleep(5.0)
 
 
 async def broadcast_ws(payload: Dict[str, Any]):
@@ -74,10 +93,14 @@ async def on_startup():
 
     alarm_manager.on_trigger = _on_alarm_trigger
     alarm_manager.start()
+    global _bg_task
+    _bg_task = asyncio.create_task(_background_poller())
 
 
 @app.on_event("shutdown")
 async def on_shutdown():
+    if _bg_task:
+        _bg_task.cancel()
     bridge.stop_listener()
     await capclip_client.stop()
     await alarm_manager.stop()
@@ -215,11 +238,10 @@ async def _fetch_news() -> List[Dict[str, Any]]:
 
 @app.get("/api/dashboard")
 async def api_dashboard():
-    metrics, weather, news = await asyncio.gather(
-        asyncio.to_thread(bridge.get_system_metrics),
-        _fetch_weather(),
-        _fetch_news(),
-    )
+    # Pure in-memory instant response (< 3ms); background poller refreshes metrics/weather/news
+    metrics = _bg_metrics
+    weather = _weather_cache["data"] or {"ok": False, "city": "宿迁", "icon": "🌤️", "temp": "--", "desc": "加载中", "humidity": "--", "min": "--", "max": "--", "forecast": []}
+    news = _news_cache["items"]
     today = datetime.now().strftime("%Y-%m-%d")
     diet = memory_store.get_diet_records(today)
     diet_kcal = round(sum(float(r.get("kcal", 0)) for r in diet), 1)

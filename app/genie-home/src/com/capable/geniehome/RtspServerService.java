@@ -23,6 +23,7 @@ import android.util.Log;
 import android.util.Range;
 import android.view.Surface;
 
+import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -54,8 +55,8 @@ public class RtspServerService extends Service {
     public static final int RTSP_PORT = 8554;
     private static final int WIDTH = 640;
     private static final int HEIGHT = 480;
-    private static final int FPS = 15;
-    private static final int BITRATE = 520_000;
+    private static final int FPS = 10;
+    private static final int BITRATE = 320_000;
     private static final int MAX_RTP_PAYLOAD = 1360;
 
     private volatile boolean serverRunning = false;
@@ -468,6 +469,10 @@ public class RtspServerService extends Service {
                             System.arraycopy(rtp, 0, frame, 4, rtp.length);
                             synchronized (sock) {
                                 out.write(frame);
+                                // Flush once per video frame (RTP marker bit set) to cut Wi-Fi packets 5x
+                                if ((rtp[1] & 0x80) != 0) {
+                                    out.flush();
+                                }
                             }
                         } else if (udpSock != null && udpPort > 0) {
                             udpSock.send(new DatagramPacket(rtp, rtp.length, clientAddr, udpPort));
@@ -485,7 +490,7 @@ public class RtspServerService extends Service {
             clients.add(this);
             try {
                 BufferedReader in = new BufferedReader(new InputStreamReader(sock.getInputStream()));
-                out = sock.getOutputStream();
+                out = new BufferedOutputStream(sock.getOutputStream(), 16384);
                 while (alive) {
                     String reqLine = in.readLine();
                     if (reqLine == null) break;

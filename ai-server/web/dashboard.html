@@ -220,11 +220,11 @@
       background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148,163,184,0.16);
       display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
-    .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter 0.25s; }
-    .photo-box.privacy img { filter: blur(22px) brightness(0.42); transform: scale(1.08); }
+    .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity 0.2s; }
+    .photo-box.privacy img { opacity: 0.05; }
     .photo-glass {
       position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 4;
-      background: rgba(15, 23, 42, 0.45);
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(30, 41, 59, 0.82));
       display: none; align-items: center; justify-content: center; flex-direction: column; gap: 4px;
       color: #e2e8f0; font-size: 12px; font-weight: 600;
     }
@@ -465,7 +465,10 @@
     tickClock();
     setInterval(tickClock, 1000);
 
+    let refreshing = false;
     async function refreshData() {
+      if (refreshing) return;
+      refreshing = true;
       try {
         const r = await fetch('/api/dashboard');
         const d = await r.json();
@@ -599,7 +602,7 @@
             ? mnotes.slice().reverse().map(n => `<div class="mem-item">• ${esc(n)}</div>`).join('')
             : '<div class="mem-item">对音箱说“记住我喜欢...”即可记录</div>';
         }
-      } catch (e) {}
+      } catch (e) {} finally { refreshing = false; }
     }
 
     async function openPkg(pkg) {
@@ -713,6 +716,7 @@
     }
 
     async function openCapclipModal() {
+      showModal('📋 Capclip 跨端同步', '<div style="text-align:center;padding:24px;color:var(--muted);">加载同步记录中...</div>');
       const res = await fetch('/api/capclip');
       const data = await res.json();
       const st = data.status || {};
@@ -834,6 +838,7 @@
     }
 
     async function openAlarmModal() {
+      showModal('⏰ 闹钟 · 备忘提醒 · 计时器', '<div style="text-align:center;padding:24px;color:var(--muted);">加载闹钟列表中...</div>');
       const res = await fetch('/api/alarms');
       const data = await res.json();
       const items = data.items || [];
@@ -973,7 +978,7 @@
     }
 
     let tiles = getOrderedTiles();
-    let dragIdx = -1, overIdx = -1, pressTimer = null, isDragging = false;
+    let dragIdx = -1, overIdx = -1, pressTimer = null, isDragging = false, lastTouchTs = 0;
 
     function renderDock() {
       const grid = document.getElementById('dockGrid');
@@ -985,6 +990,8 @@
         el.innerHTML = `<span class="dock-ico">${t.ico}</span><span class="dock-txt">${t.txt}</span>`;
 
         const startPress = (e) => {
+          if (e.type === 'mousedown' && Date.now() - lastTouchTs < 600) return;
+          if (e.type === 'touchstart') lastTouchTs = Date.now();
           isDragging = false;
           pressTimer = setTimeout(() => {
             isDragging = true;
@@ -992,7 +999,7 @@
             overIdx = idx;
             el.classList.add('dragging');
             toast('拖动到目标磁贴松手即可换位');
-          }, 350);
+          }, 380);
         };
         const movePress = (e) => {
           if (!isDragging) return;
@@ -1006,7 +1013,9 @@
             if (overIdx !== dragIdx) item.classList.add('drag-over');
           }
         };
-        const endPress = () => {
+        const endPress = (e) => {
+          if (e && e.type === 'mouseup' && Date.now() - lastTouchTs < 600) return;
+          if (e && e.type === 'touchend') lastTouchTs = Date.now();
           clearTimeout(pressTimer);
           if (isDragging) {
             isDragging = false;
@@ -1108,7 +1117,7 @@
         } else if (!galleryItems.length) {
           renderPhotoSlide();
         }
-      } catch (e) {}
+      } catch (e) {} finally { refreshing = false; }
     }
 
     refreshData();
