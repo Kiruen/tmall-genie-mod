@@ -47,7 +47,12 @@ public class MainActivity extends Activity {
         ws.setLoadWithOverviewMode(true);
         webView.setBackgroundColor(Color.parseColor("#060A14"));
         webView.addJavascriptInterface(new NativeBridge(), "GenieNative");
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+                view.postDelayed(() -> view.loadUrl(DASHBOARD_URL), 3000);
+            }
+        });
         webView.loadUrl(DASHBOARD_URL);
 
         root.addView(webView, new FrameLayout.LayoutParams(
