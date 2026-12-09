@@ -297,6 +297,7 @@
       <span id="stVpn" class="st-pill" onclick="openPkg('com.github.metacubex.clash.meta')">🛡 VPN 检测中</span>
     </div>
     <div class="st-group">
+      <span id="stCpu" style="color:#fcd34d;font-variant-numeric:tabular-nums;">⚡ CPU --%</span>
       <span id="stNet" style="color:#7dd3fc;font-variant-numeric:tabular-nums;">↓0B/s ↑0B/s</span>
       <span id="stWifi">📶 --</span>
       <span id="stBri">☀️ --</span>
@@ -333,6 +334,11 @@
           </div>
         </div>
         <div class="sys-bars">
+          <div class="bar-row">
+            <span class="bar-lbl">CPU 占用</span>
+            <div class="bar-track"><div id="cpuFill" class="bar-fill" style="background:linear-gradient(90deg,#f59e0b,#ef4444);"></div></div>
+            <span id="cpuVal" class="bar-val">--%</span>
+          </div>
           <div class="bar-row">
             <span class="bar-lbl">内存 RAM</span>
             <div class="bar-track"><div id="ramFill" class="bar-fill"></div></div>
@@ -479,6 +485,13 @@
         const m = d.metrics || {};
         if (m.connected) {
           document.getElementById('lanBadge').textContent = '音箱在线';
+          const cpuP = m.cpu_pct !== undefined ? m.cpu_pct : 0;
+          const cf = document.getElementById('cpuFill');
+          if (cf) cf.style.width = cpuP + '%';
+          const cv = document.getElementById('cpuVal');
+          if (cv) cv.textContent = cpuP + '%';
+          const stCpu = document.getElementById('stCpu');
+          if (stCpu) stCpu.textContent = '⚡ CPU ' + cpuP + '%';
           document.getElementById('ramFill').style.width = (m.ram_pct || 0) + '%';
           document.getElementById('ramVal').textContent = (m.ram_used_mb || 0) + '/' + (m.ram_total_mb || 986) + 'M';
           document.getElementById('diskFill').style.width = (m.disk_pct || '0%');
@@ -1100,7 +1113,7 @@
 
     refreshData();
     refreshGallerySlide();
-    setInterval(refreshData, 3000);
+    setInterval(refreshData, 5000);
     setInterval(refreshGallerySlide, 20000);
     setInterval(() => { if (!photoPaused && galleryItems.length > 1) { galleryIdx++; renderPhotoSlide(); } }, 5000);
   </script>
