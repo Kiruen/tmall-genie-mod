@@ -469,6 +469,7 @@ class GenieBridge:
             "shell",
             "free -m | grep Mem; df -h /data | tail -n 1; media volume --stream 3 --get; "
             "cat /proc/uptime; settings get system screen_brightness; "
+            "ip addr show tun0 2>/dev/null | grep -q 'inet ' && echo VPN_ON || echo VPN_OFF; "
             "dumpsys wifi | grep 'mWifiInfo SSID:' | head -n 1; "
             "dumpsys media_session | grep -E 'description=|state=PlaybackState|package=' | head -n 12",
             timeout=6,
@@ -519,6 +520,7 @@ class GenieBridge:
             "volume": vol,
             "uptime": uptime_str,
             "brightness_pct": brightness_pct,
+            "vpn_active": "VPN_ON" in out,
             "wifi": {"ssid": wifi_ssid, "rssi": wifi_rssi},
             "media": {
                 "title": media_title,

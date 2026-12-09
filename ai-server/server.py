@@ -15,6 +15,9 @@ from agent.memory import memory_store
 from agent.tools import TOOL_SCHEMAS, execute_tool
 from agent.voiceprint import voiceprint_store
 from bridge.adb_bridge import AUDIO_DIR, MEDIA_DIR, bridge, get_local_lan_ip
+from bridge.capclip_sync import CapclipSyncClient, GALLERY_DIR
+
+capclip_client = CapclipSyncClient()
 
 app = FastAPI(title="GenieAI Control Server")
 app.mount("/media/audio", StaticFiles(directory=str(AUDIO_DIR)), name="audio")
@@ -59,11 +62,13 @@ async def on_startup():
     )
     agent_engine.on_chat_update = lambda rec: _schedule_broadcast({"event": "chat", "record": rec})
     bridge.start_listener(_main_loop)
+    capclip_client.start()
 
 
 @app.on_event("shutdown")
 async def on_shutdown():
     bridge.stop_listener()
+    await capclip_client.stop()
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -233,9 +238,39 @@ async def api_dashboard():
         "last_speaker": bridge.last_speaker_info,
         "voiceprints_count": len(vp.get("speakers", [])),
         "today_diet": {"kcal": diet_kcal, "count": len(diet), "latest": diet[-1] if diet else None},
+        "capclip": capclip_client.get_status(),
         "lan_ip": get_local_lan_ip(bridge.target().split(":")[0]),
         "port": config_store.data["device"].get("server_port", 8765),
     }
+
+
+@app.get("/api/capclip")
+async def api_capclip_get():
+    return {
+        "status": capclip_client.get_status(),
+        "history": list(reversed(capclip_client.history[-30:])),
+    }
+
+
+@app.post("/api/capclip/config")
+async def api_capclip_config(body: Dict[str, Any]):
+    st = await capclip_client.update_config(body)
+    return {"ok": True, "status": st}
+
+
+@app.post("/api/capclip/send")
+async def api_capclip_send(body: Dict[str, Any]):
+    mode = body.get("mode", "text")
+    if mode == "latest_photo":
+        files = sorted(
+            [p for p in GALLERY_DIR.iterdir() if p.is_file() and p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")],
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        if not files:
+            return {"ok": False, "error": "相册暂无照片可发送"}
+        return await capclip_client.send_file(files[0])
+    return await capclip_client.send_text(body.get("text", ""), kind=body.get("kind", "clip"))
 
 
 @app.post("/api/media/control")
@@ -427,6 +462,9 @@ async def api_control(body: Dict[str, Any]):
         return await asyncio.to_thread(bridge.take_photo)
     if action == "get_volume":
         return {"ok": True, "volume": await asyncio.to_thread(bridge.get_volume)}
+    if action == "speak":
+        asyncio.create_task(bridge.speak(value))
+        return {"ok": True, "action": "speak"}
     return await asyncio.to_thread(bridge.control, action, value)
 
 

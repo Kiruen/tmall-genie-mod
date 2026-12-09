@@ -25,12 +25,28 @@
       background: radial-gradient(circle at 85% 15%, #172554 0%, var(--bg1) 55%);
       color: var(--text);
     }
+    .top-status {
+      height: 24px; padding: 0 12px;
+      background: rgba(6, 10, 20, 0.92);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; color: #cbd5e1;
+    }
+    .st-group { display: flex; align-items: center; gap: 10px; }
+    .st-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 1px 7px; border-radius: 999px; cursor: pointer;
+      background: rgba(30, 41, 59, 0.72); border: 1px solid rgba(148, 163, 184, 0.2);
+      font-size: 10.5px; color: #cbd5e1;
+    }
+    .st-pill.ok { background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+    .st-pill.warn { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.45); color: #fde68a; }
     .grid {
       display: flex; flex-direction: column;
-      height: 100%; padding: 12px; gap: 10px;
+      height: calc(100% - 24px); padding: 6px 10px 42px 10px; gap: 8px;
     }
-    .row-top { display: flex; flex: 1.55; gap: 10px; min-height: 0; }
-    .row-bot { display: flex; flex: 1; gap: 10px; min-height: 0; }
+    .row-top { display: flex; flex: 1.55; gap: 8px; min-height: 0; }
+    .row-bot { display: flex; flex: 1; gap: 8px; min-height: 0; }
 
     .card {
       background: var(--card);
@@ -265,6 +281,19 @@
       <div id="modalBody" class="modal-body"></div>
     </div>
   </div>
+  <div class="top-status">
+    <div class="st-group">
+      <span style="font-weight:700;color:#93c5fd;">✨ GenieOS</span>
+      <span id="stCapclip" class="st-pill" onclick="openCapclipModal()">📋 Capclip 连接中</span>
+      <span id="stVpn" class="st-pill" onclick="openPkg('com.github.metacubex.clash.meta')">🛡 VPN 检测中</span>
+    </div>
+    <div class="st-group">
+      <span id="stWifi">📶 --</span>
+      <span id="stBri">☀️ --</span>
+      <span id="stVol">🔊 --</span>
+      <span class="st-pill" onclick="nativeAction('settings')">⚙️ 设置</span>
+    </div>
+  </div>
   <div class="grid">
     <div class="row-top">
       <!-- Clock + System Metrics -->
@@ -444,9 +473,36 @@
           curVol = m.volume !== undefined ? m.volume : 60;
           document.getElementById('volVal').textContent = curVol;
           const wf = m.wifi || {};
-          document.getElementById('hwWifi').textContent = '📶 ' + (wf.ssid || 'WiFi') + (wf.rssi ? (' ' + wf.rssi + 'dBm') : '');
+          const wifiTxt = '📶 ' + (wf.ssid || 'WiFi') + (wf.rssi ? (' ' + wf.rssi + 'dBm') : '');
+          document.getElementById('hwWifi').textContent = wifiTxt;
           document.getElementById('hwBri').textContent = '☀️ 亮度' + (m.brightness_pct !== undefined ? m.brightness_pct : '--') + '%';
           document.getElementById('hwUp').textContent = '⏱ ' + (m.uptime || '--');
+
+          const stWifi = document.getElementById('stWifi');
+          if (stWifi) stWifi.textContent = wifiTxt;
+          const stBri = document.getElementById('stBri');
+          if (stBri) stBri.textContent = '☀️ ' + (m.brightness_pct !== undefined ? m.brightness_pct : '--') + '%';
+          const stVol = document.getElementById('stVol');
+          if (stVol) stVol.textContent = '🔊 ' + curVol + '%';
+          const stVpn = document.getElementById('stVpn');
+          if (stVpn) {
+            stVpn.textContent = m.vpn_active ? '🛡 VPN 已连接' : '🛡 VPN 未开启';
+            stVpn.className = 'st-pill' + (m.vpn_active ? ' ok' : '');
+          }
+          const cc = d.capclip || {};
+          const stCc = document.getElementById('stCapclip');
+          if (stCc) {
+            if (cc.connected) {
+              stCc.textContent = '📋 Capclip · ' + (cc.group_id || 'default');
+              stCc.className = 'st-pill ok';
+            } else if (cc.enabled === false) {
+              stCc.textContent = '📋 Capclip 已暂停';
+              stCc.className = 'st-pill warn';
+            } else {
+              stCc.textContent = '📋 Capclip 重连中';
+              stCc.className = 'st-pill warn';
+            }
+          }
 
           const med = m.media || {};
           document.getElementById('mediaTitle').textContent = med.title || '暂无正在播放的媒体';
@@ -608,6 +664,77 @@
       });
     }
 
+    async function openCapclipModal() {
+      const res = await fetch('/api/capclip');
+      const data = await res.json();
+      const st = data.status || {};
+      const hist = data.history || [];
+      const badgeCls = st.connected ? 'color:#6ee7b7;background:rgba(16,185,129,0.2);border:1px solid rgba(16,185,129,0.45);' : 'color:#fde68a;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.4);';
+      const stTxt = st.connected ? ('已连接 · ' + esc(st.group_id)) : (st.enabled ? ('重连中: ' + esc(st.last_error || '')) : '已暂停');
+      const cfgHtml = `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;margin-bottom:10px;${badgeCls}">
+          <span style="font-weight:700;">📋 Capclip 精简版 · ${stTxt}</span>
+          <div style="display:flex;gap:6px;">
+            <button class="mini-btn" onclick="capclipToggle(${st.enabled ? 'false' : 'true'})">${st.enabled ? '⏸ 暂停' : '▶ 开启同步'}</button>
+            <button class="mini-btn" onclick="capclipSendPhoto()">📷 发最新照片</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <input id="ccUrl" value="${esc(st.server_url || '')}" placeholder="ws://..." style="flex:2;min-width:220px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.8);color:#fff;font-size:13px;" />
+          <input id="ccGroup" value="${esc(st.group_id || 'default')}" placeholder="分组" style="flex:0.7;min-width:90px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.8);color:#fff;font-size:13px;" />
+          <button class="mini-btn" style="background:#2563eb;border-color:#60a5fa;" onclick="capclipSaveCfg()">保存重连</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <input id="ccSendTxt" placeholder="输入文字发送到同步组..." style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.8);color:#fff;font-size:13px;" />
+          <button class="mini-btn" style="background:#10b981;border-color:#34d399;color:#022c22;" onclick="capclipSendText()">发送文字</button>
+        </div>
+      `;
+      const listHtml = hist.length ? hist.map(it => `
+        <div style="padding:8px 10px;margin-bottom:6px;border-radius:10px;background:rgba(30,41,59,0.65);border:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px;">
+            <span>[${esc(it.kind)}] ${esc(it.from || '设备')} · ${esc(it.ts)}</span>
+            <span style="color:#93c5fd;cursor:pointer;" onclick="fetch('/api/speaker/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'speak',value:${JSON.stringify(it.text || '')}})});toast('正在朗读')">🔊 朗读</span>
+          </div>
+          <div style="font-size:13px;color:#f8fafc;word-break:break-word;">${esc(it.text)}</div>
+          ${it.image_url ? ('<img src="' + it.image_url + '" style="margin-top:6px;max-height:140px;border-radius:8px;display:block;" />') : ''}
+        </div>
+      `).join('') : '<div style="text-align:center;color:var(--muted);padding:18px;">暂无同步记录，在手机 Capclip 发一条文字或图片试试</div>';
+      showModal('📋 Capclip 跨端同步', cfgHtml + listHtml, '🔄 刷新', openCapclipModal);
+    }
+
+    async function capclipToggle(en) {
+      await fetch('/api/capclip/config', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({enabled: en}) });
+      toast(en ? 'Capclip 已开启' : 'Capclip 已暂停');
+      setTimeout(() => { refreshData(); openCapclipModal(); }, 700);
+    }
+
+    async function capclipSaveCfg() {
+      const url = document.getElementById('ccUrl').value.trim();
+      const grp = document.getElementById('ccGroup').value.trim() || 'default';
+      await fetch('/api/capclip/config', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({server_url: url, group_id: grp, enabled: true}) });
+      toast('配置已保存，正在重连...');
+      setTimeout(() => { refreshData(); openCapclipModal(); }, 1000);
+    }
+
+    async function capclipSendText() {
+      const el = document.getElementById('ccSendTxt');
+      const txt = (el && el.value || '').trim();
+      if (!txt) return;
+      const r = await fetch('/api/capclip/send', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mode:'text', text: txt, kind:'clip'}) });
+      const d = await r.json();
+      toast(d.ok ? '已发送到同步组' : ('发送失败: ' + (d.error || '')));
+      if (d.ok && el) el.value = '';
+      setTimeout(openCapclipModal, 600);
+    }
+
+    async function capclipSendPhoto() {
+      toast('正在上传最新照片...');
+      const r = await fetch('/api/capclip/send', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mode:'latest_photo'}) });
+      const d = await r.json();
+      toast(d.ok ? '照片已发送到同步组' : ('发送失败: ' + (d.error || '')));
+      setTimeout(openCapclipModal, 700);
+    }
+
     async function toggleIntercept(which) {
       if (which === 'input') curInter.intercept_input = !curInter.intercept_input;
       if (which === 'output') curInter.intercept_output = !curInter.intercept_output;
@@ -664,6 +791,7 @@
 
     const DEFAULT_TILES = [
       { id: 'console', ico: '🧠', txt: '控制台', fn: () => openConsole() },
+      { id: 'capclip', ico: '📋', txt: 'Capclip', fn: () => openCapclipModal() },
       { id: 'lx', ico: '🎧', txt: '洛雪音乐', fn: () => openPkg('cn.toside.music.mobile') },
       { id: 'netease', ico: '🎵', txt: '网易云', fn: () => nativeAction('netease') },
       { id: 'bili', ico: '📺', txt: 'B站', fn: () => openPkg('com.xx.blbl') },
@@ -673,7 +801,6 @@
       { id: 'gallery', ico: '🖼', txt: '相册', fn: () => openGalleryModal() },
       { id: 'vp', ico: '🎙', txt: '声纹', fn: () => openConsole('#speaker') },
       { id: 'stock', ico: '🏠', txt: '原厂桌面', fn: () => nativeAction('stock_home') },
-      { id: 'settings', ico: '⚙️', txt: '设置', fn: () => nativeAction('settings') },
       { id: 'apps', ico: '📦', txt: '全部应用', fn: () => nativeAction('all_apps') }
     ];
 

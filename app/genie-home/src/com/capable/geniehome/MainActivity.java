@@ -193,6 +193,8 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // Home launcher ignores back press
+        if (webView != null) {
+            webView.evaluateJavascript("if(typeof closeModal==='function')closeModal();", null);
+        }
     }
 }
