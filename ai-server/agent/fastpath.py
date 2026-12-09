@@ -2,7 +2,58 @@ import re
 from datetime import datetime
 from typing import Any, Dict, Optional
 
+from agent.alarms import alarm_manager
 from bridge.adb_bridge import bridge
+
+
+def _cn_num(s: str) -> Optional[int]:
+    if not s:
+        return None
+    if s.isdigit():
+        return int(s)
+    m = {"零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+    if s in m:
+        return m[s]
+    if s == "十":
+        return 10
+    if s.startswith("十") and len(s) == 2 and s[1] in m:
+        return 10 + m[s[1]]
+    if s.endswith("十") and len(s) == 2 and s[0] in m:
+        return m[s[0]] * 10
+    if "十" in s and len(s) == 3 and s[0] in m and s[2] in m:
+        return m[s[0]] * 10 + m[s[2]]
+    return None
+
+
+def _try_alarm_fastpath(t: str) -> Optional[Dict[str, Any]]:
+    # Countdown timer: e.g. "定一个5分钟倒计时", "30秒后提醒我关火", "5分钟计时"
+    m_tm = re.search(r"([零一二两三四五六七八九十\d]+)\s*(秒钟?|分钟?|小时)(?:后|的)?(?:倒?计时|提醒|闹钟)?(.*)", t)
+    if m_tm and any(k in t for k in ("计时", "倒计时", "后提醒", "后叫我", "闹钟")):
+        n = _cn_num(m_tm.group(1))
+        if n and n > 0:
+            unit = m_tm.group(2)
+            sec = n * (3600 if "小时" in unit else (60 if "分" in unit else 1))
+            note = (m_tm.group(3) or "").lstrip("，,：:要我 ").strip() or f"{n}{unit}计时结束"
+            alarm_manager.add_timer(sec, note)
+            return {"tool": "fast_timer", "reply": f"好的，已开启{n}{unit}倒计时，到点提醒你：{note}。"}
+
+    # Alarm / Reminder with clock time: e.g. "下午三点要退货", "明早7点半提醒我带伞", "8点20定闹钟"
+    m_hm = re.search(r"(上午|早上|明早|清晨|中午|下午|晚上|今晚)?\s*([零一二两三四五六七八九十\d]{1,2})\s*点\s*(半|[零一二两三四五六七八九十\d]{1,2})?\s*分?", t)
+    if m_hm and not re.search(r"几点", t):
+        period = m_hm.group(1) or ""
+        hr = _cn_num(m_hm.group(2))
+        mn_raw = m_hm.group(3)
+        mn = 30 if mn_raw == "半" else (_cn_num(mn_raw) or 0)
+        if hr is not None and 0 <= hr <= 23 and 0 <= mn <= 59:
+            if period in ("下午", "晚上", "今晚") and 1 <= hr <= 11:
+                hr += 12
+            hhmm = f"{hr:02d}:{mn:02d}"
+            rep = "daily" if "每天" in t else ("weekdays" if "工作日" in t else "once")
+            # Extract clean memo note
+            note = re.sub(r"^(请|帮我|给我)?(定个?|设个?|设置)?(闹钟|提醒)?", "", t).strip() or f"{hhmm} 提醒"
+            alarm_manager.add_alarm(hhmm, note, rep)
+            return {"tool": "fast_alarm", "reply": f"好的，已设好{hhmm}的提醒：{note}。"}
+    return None
 
 
 def _cn_or_digit_to_int(s: str) -> Optional[int]:
@@ -20,8 +71,13 @@ def _cn_or_digit_to_int(s: str) -> Optional[int]:
 def try_fastpath(text: str) -> Optional[Dict[str, Any]]:
     """Sub-10ms local intent router for high-frequency speaker commands."""
     t = text.strip().rstrip("。！？!? ")
-    if not t or len(t) > 18:
+    if not t or len(t) > 28:
         return None
+
+    # 0. Deterministic Alarm / Reminder / Countdown Timer (zero LLM hallucination)
+    al_res = _try_alarm_fastpath(t)
+    if al_res:
+        return al_res
 
     # 1. Volume commands (fast direct LAN HTTP, avoids double-execution jitter)
     if any(k in t for k in ("音量", "声音")):
