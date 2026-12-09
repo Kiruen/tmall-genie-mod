@@ -318,6 +318,8 @@ class GenieBridge:
             if self.saved_volume is None:
                 v = self.get_volume()
                 self.saved_volume = v if v > 0 else 60
+            # Safety net: never leave speaker volume stuck at 0
+            threading.Timer(4.5, self._restore_volume_if_muted).start()
             # Fast 3ms LAN HTTP mute + focus grab + bring GenieHome front
             if self._speaker_http("/mute_stock") is not None:
                 return

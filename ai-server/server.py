@@ -66,10 +66,15 @@ def _schedule_broadcast(payload: Dict[str, Any]):
 
 async def _handle_voice_query(session_id: str, user_text: str):
     await broadcast_ws({"event": "processing", "session_id": session_id, "user": user_text})
-    rec = await agent_engine.run(user_text, source="voice", speaker_info=bridge.last_speaker_info)
-    await broadcast_ws({"event": "chat", "record": rec})
-    if config_store.data["interception"].get("intercept_output", True) and not rec.get("silent"):
-        await bridge.speak(rec["assistant"])
+    try:
+        rec = await agent_engine.run(user_text, source="voice", speaker_info=bridge.last_speaker_info)
+        await broadcast_ws({"event": "chat", "record": rec})
+        if config_store.data["interception"].get("intercept_output", True) and not rec.get("silent"):
+            await bridge.speak(rec["assistant"])
+        else:
+            bridge._restore_volume_if_muted()
+    finally:
+        bridge._restore_volume_if_muted()
 
 
 @app.on_event("startup")
