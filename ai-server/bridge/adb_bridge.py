@@ -55,6 +55,7 @@ class GenieBridge:
         self.intercepting_session = ""
         self.last_speaker_info: Optional[Dict[str, Any]] = None
         self.saved_volume: Optional[int] = None
+        self._last_net: Optional[tuple] = None
         self._pending_uploads: Dict[str, threading.Event] = {}
         self._upload_paths: Dict[str, Path] = {}
         self.event_callback: Optional[Callable[[Dict[str, Any]], None]] = None
@@ -470,6 +471,7 @@ class GenieBridge:
             "free -m | grep Mem; df -h /data | tail -n 1; media volume --stream 3 --get; "
             "cat /proc/uptime; settings get system screen_brightness; "
             "ip addr show tun0 2>/dev/null | grep -q 'inet ' && echo VPN_ON || echo VPN_OFF; "
+            "grep wlan0 /proc/net/dev; "
             "dumpsys wifi | grep 'mWifiInfo SSID:' | head -n 1; "
             "dumpsys media_session | grep -E 'description=|state=PlaybackState|package=' | head -n 12",
             timeout=6,
@@ -510,6 +512,24 @@ class GenieBridge:
         if "state=3" in out:
             media_playing = True
 
+        def _fmt_spd(bps: float) -> str:
+            if bps >= 1024 * 1024:
+                return f"{bps / (1024 * 1024):.1f}M"
+            if bps >= 1024:
+                return f"{bps / 1024:.0f}K"
+            return f"{int(max(0, bps))}B"
+
+        rx_text, tx_text = "0B", "0B"
+        m_net = re.search(r"wlan0:\s*(\d+)(?:\s+\d+){7}\s+(\d+)", out)
+        if m_net:
+            now_t = time.time()
+            rx_b, tx_b = int(m_net.group(1)), int(m_net.group(2))
+            if self._last_net:
+                dt = max(0.2, now_t - self._last_net[0])
+                rx_text = _fmt_spd(max(0, rx_b - self._last_net[1]) / dt)
+                tx_text = _fmt_spd(max(0, tx_b - self._last_net[2]) / dt)
+            self._last_net = (now_t, rx_b, tx_b)
+
         return {
             "connected": True,
             "ram_total_mb": ram_total,
@@ -521,6 +541,7 @@ class GenieBridge:
             "uptime": uptime_str,
             "brightness_pct": brightness_pct,
             "vpn_active": "VPN_ON" in out,
+            "net": {"rx_text": rx_text, "tx_text": tx_text},
             "wifi": {"ssid": wifi_ssid, "rssi": wifi_rssi},
             "media": {
                 "title": media_title,

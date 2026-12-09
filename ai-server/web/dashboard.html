@@ -288,6 +288,7 @@
       <span id="stVpn" class="st-pill" onclick="openPkg('com.github.metacubex.clash.meta')">🛡 VPN 检测中</span>
     </div>
     <div class="st-group">
+      <span id="stNet" style="color:#7dd3fc;font-variant-numeric:tabular-nums;">↓0B/s ↑0B/s</span>
       <span id="stWifi">📶 --</span>
       <span id="stBri">☀️ --</span>
       <span id="stVol">🔊 --</span>
@@ -480,6 +481,8 @@
 
           const stWifi = document.getElementById('stWifi');
           if (stWifi) stWifi.textContent = wifiTxt;
+          const stNet = document.getElementById('stNet');
+          if (stNet && m.net) stNet.textContent = '↓' + m.net.rx_text + '/s ↑' + m.net.tx_text + '/s';
           const stBri = document.getElementById('stBri');
           if (stBri) stBri.textContent = '☀️ ' + (m.brightness_pct !== undefined ? m.brightness_pct : '--') + '%';
           const stVol = document.getElementById('stVol');
@@ -959,7 +962,7 @@
 
     refreshData();
     refreshGallerySlide();
-    setInterval(refreshData, 6000);
+    setInterval(refreshData, 3000);
     setInterval(refreshGallerySlide, 20000);
     setInterval(() => { if (!photoPaused && galleryItems.length > 1) { galleryIdx++; renderPhotoSlide(); } }, 5000);
   </script>
