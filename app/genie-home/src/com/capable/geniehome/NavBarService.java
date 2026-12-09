@@ -42,7 +42,19 @@ public class NavBarService extends AccessibilityService {
         barRoot.setOrientation(LinearLayout.HORIZONTAL);
         barRoot.setGravity(Gravity.CENTER);
         barRoot.setBackgroundColor(Color.argb(218, 9, 13, 24));
-        barRoot.setPadding(24, 0, 12, 0);
+        barRoot.setPadding(12, 0, 12, 0);
+
+        TextView btnClash = new TextView(this);
+        btnClash.setText("🛡");
+        btnClash.setTextColor(Color.argb(220, 96, 165, 250));
+        btnClash.setTextSize(16);
+        btnClash.setGravity(Gravity.CENTER);
+        btnClash.setOnClickListener(v -> {
+            v.setAlpha(0.45f);
+            v.postDelayed(() -> v.setAlpha(1f), 140);
+            openClash();
+        });
+        barRoot.addView(btnClash, new LinearLayout.LayoutParams(52, LinearLayout.LayoutParams.MATCH_PARENT));
 
         TextView btnBack = makeNavButton("◁", 22, () -> performGlobalAction(GLOBAL_ACTION_BACK));
         TextView btnHome = makeNavButton("○", 23, this::goGenieHome);
@@ -129,6 +141,16 @@ public class NavBarService extends AccessibilityService {
             try { action.run(); } catch (Throwable ignored) {}
         });
         return tv;
+    }
+
+    private void openClash() {
+        try {
+            Intent it = getPackageManager().getLaunchIntentForPackage("com.github.metacubex.clash.meta");
+            if (it != null) {
+                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(it);
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void goGenieHome() {
