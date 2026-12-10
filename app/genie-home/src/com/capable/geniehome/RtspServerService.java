@@ -55,8 +55,8 @@ public class RtspServerService extends Service {
     public static final int RTSP_PORT = 8554;
     private static final int WIDTH = 640;
     private static final int HEIGHT = 480;
-    private static final int FPS = 10;
-    private static final int BITRATE = 320_000;
+    private static final int FPS = 8;
+    private static final int BITRATE = 200_000;
     private static final int MAX_RTP_PAYLOAD = 1360;
 
     private volatile boolean serverRunning = false;
@@ -144,7 +144,7 @@ public class RtspServerService extends Service {
                 while (serverRunning) {
                     Socket sock = serverSocket.accept();
                     sock.setTcpNoDelay(true);
-                    sock.setSendBufferSize(256 * 1024);
+                    sock.setSendBufferSize(32 * 1024);
                     new Thread(new RtspClient(sock), "rtsp-client").start();
                 }
             } catch (Throwable t) {
@@ -383,7 +383,7 @@ public class RtspServerService extends Service {
         private int rtpSeq = 1;
         private final int ssrc = (int) (System.nanoTime() & 0x7FFFFFFF);
         private final String sessionId = String.valueOf(100000 + (Math.abs((int) System.nanoTime()) % 899999));
-        private final LinkedBlockingQueue<byte[]> sendQueue = new LinkedBlockingQueue<>(320);
+        private final LinkedBlockingQueue<byte[]> sendQueue = new LinkedBlockingQueue<>(60);
         private Thread senderThread;
         private boolean sentFirstKeyframe = false;
 
