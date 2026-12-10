@@ -953,6 +953,7 @@ public class MainActivity extends Activity {
             if (inter != null) {
                 interceptInput = inter.optBoolean("intercept_input", false);
                 interceptOutput = inter.optBoolean("intercept_output", false);
+                LocalControlServer.interceptOutputEnabled = interceptOutput;
                 updateInterceptionUi();
             }
 

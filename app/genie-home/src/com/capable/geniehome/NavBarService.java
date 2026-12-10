@@ -320,8 +320,24 @@ public class NavBarService extends AccessibilityService {
         }
     }
 
+    private long lastWaftKillMs = 0;
+
     @Override
-    public void onAccessibilityEvent(AccessibilityEvent event) {}
+    public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event == null || event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        CharSequence pkg = event.getPackageName();
+        if (pkg == null) return;
+        String pkgName = pkg.toString();
+        // 0ms on-device kill of Tmall Genie's white full-screen stock reply card (WaftTplActivity)
+        if ("com.alibaba.genie.waft".equals(pkgName) && LocalControlServer.shouldSuppressWaft()) {
+            long now = System.currentTimeMillis();
+            if (now - lastWaftKillMs > 250) {
+                lastWaftKillMs = now;
+                try { performGlobalAction(GLOBAL_ACTION_BACK); } catch (Throwable ignored) {}
+                goGenieHome();
+            }
+        }
+    }
 
     @Override
     public void onInterrupt() {}

@@ -68,6 +68,9 @@ class GenieBridge:
         self._slow_cache_ts: float = 0.0
         self._mute_timer: Optional[threading.Timer] = None
         self._mute_lock = threading.Lock()
+        self._stock_tts_active: bool = False
+        self._stock_tts_done = threading.Event()
+        self._stock_tts_done.set()
         self._direct_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         self._usb_forwarded: bool = False
         self._active_serial: Optional[str] = None
@@ -258,14 +261,20 @@ class GenieBridge:
             state, play_type = m_tts.group(1), m_tts.group(2)
             if play_type in ("tts", "uri"):
                 if state in ("renderdata_start", "audio_playing") and inter.get("intercept_output", True):
+                    if play_type == "tts":
+                        self._stock_tts_active = True
+                        self._stock_tts_done.clear()
                     if play_type == "uri":
-                        self._speaker_http("/mute_stock")
+                        threading.Thread(target=self._speaker_http, args=("/mute_stock", 0.8), daemon=True).start()
                         self._emit("intercept", {"msg": "已用永久焦点拦截原厂误触音乐播放 (uri)"})
                     else:
                         self._mute_stock_tts()
                         self._emit("intercept", {"msg": f"已拦截原厂 TTS 输出 ({state})"})
                 elif state == "finish" and play_type == "tts":
-                    self._restore_volume_if_muted()
+                    self._stock_tts_active = False
+                    self._stock_tts_done.set()
+                    if not inter.get("intercept_input", True):
+                        self._restore_volume_if_muted()
 
     def _try_identify_on_wakeup(self):
         try:
@@ -471,8 +480,18 @@ class GenieBridge:
         return {"ok": True, "url": url, "file": str(out_path), "engine": engine, "tts_ms": tts_ms}
 
     def _play_url_on_speaker(self, url: str, subtitle: str = ""):
-        restore_vol = self.saved_volume
-        self.saved_volume = None
+        # Wait silently for stock TTS to finish before unmuting so both voices NEVER overlap!
+        if self._stock_tts_active:
+            self._stock_tts_done.wait(timeout=3.5)
+        with self._mute_lock:
+            if self._mute_timer is not None:
+                try:
+                    self._mute_timer.cancel()
+                except Exception:
+                    pass
+                self._mute_timer = None
+            restore_vol = self.saved_volume
+            self.saved_volume = None
         safe_sub = subtitle.replace('"', "'").replace("\n", " ")[:120]
         qs = urllib.parse.urlencode(
             {"url": url, "subtitle": safe_sub, **({"volume": str(restore_vol)} if restore_vol is not None else {})}

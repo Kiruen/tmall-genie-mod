@@ -16,6 +16,12 @@ public class LocalControlServer {
 
     private static volatile boolean running = false;
     private static ServerSocket serverSocket;
+    public static volatile boolean interceptOutputEnabled = true;
+    public static volatile long suppressWaftUntil = 0;
+
+    public static boolean shouldSuppressWaft() {
+        return interceptOutputEnabled || System.currentTimeMillis() < suppressWaftUntil;
+    }
 
     public static synchronized void start(final Context ctx) {
         if (running) return;
@@ -64,6 +70,7 @@ public class LocalControlServer {
                 respJson = "{\"ok\":true,\"volume\":" + cur + ",\"max\":" + max + "}";
             } else if ("/mute_stock".equals(path)) {
                 // 0ms synchronous stock TTS mute: exclusive focus + hardware mute + vol=0 (no MEDIA_STOP so LX Music stays alive)
+                suppressWaftUntil = System.currentTimeMillis() + 12000L;
                 if (am != null) {
                     AudioCommandReceiver.grabExclusiveFocus(am);
                     try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); } catch (Throwable ignored) {}
