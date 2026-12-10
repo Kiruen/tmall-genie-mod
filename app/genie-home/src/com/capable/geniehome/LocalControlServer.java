@@ -63,15 +63,11 @@ public class LocalControlServer {
                 int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
                 respJson = "{\"ok\":true,\"volume\":" + cur + ",\"max\":" + max + "}";
             } else if ("/mute_stock".equals(path)) {
-                // 0ms synchronous stock TTS/media kill: exclusive focus + hardware mute + vol=0 + MEDIA_STOP
+                // 0ms synchronous stock TTS mute: exclusive focus + hardware mute + vol=0 (no MEDIA_STOP so LX Music stays alive)
                 if (am != null) {
                     AudioCommandReceiver.grabExclusiveFocus(am);
                     try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); } catch (Throwable ignored) {}
                     try { am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0); } catch (Throwable ignored) {}
-                    try {
-                        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_STOP));
-                        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_STOP));
-                    } catch (Throwable ignored) {}
                 }
                 Intent home = new Intent(ctx, MainActivity.class);
                 home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
