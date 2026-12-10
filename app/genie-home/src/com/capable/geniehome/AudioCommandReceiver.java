@@ -22,15 +22,34 @@ public class AudioCommandReceiver extends BroadcastReceiver {
 
     private static MediaPlayer player;
     private static final AudioManager.OnAudioFocusChangeListener focusListener = focusChange -> {};
+    private static final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private static Runnable autoReleaseTask;
 
     public static void grabExclusiveFocus(AudioManager am) {
         if (am == null) return;
         try {
-            am.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE);
+            // Use AUDIOFOCUS_GAIN_TRANSIENT (NOT EXCLUSIVE!) so smartapp's voice ASR mic is NEVER blocked!
+            am.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
         } catch (Throwable ignored) {}
+        if (autoReleaseTask != null) mainHandler.removeCallbacks(autoReleaseTask);
+        // On-device failsafe: always release focus + unmute within 4.5s even if PC server disconnects
+        autoReleaseTask = () -> {
+            try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Throwable ignored) {}
+            try {
+                if (am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 && LocalControlServer.lastNonZeroVol > 0) {
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, LocalControlServer.lastNonZeroVol, 0);
+                }
+            } catch (Throwable ignored) {}
+            releaseFocus(am);
+        };
+        mainHandler.postDelayed(autoReleaseTask, 4500);
     }
 
     public static void releaseFocus(AudioManager am) {
+        if (autoReleaseTask != null) {
+            mainHandler.removeCallbacks(autoReleaseTask);
+            autoReleaseTask = null;
+        }
         if (am == null) return;
         try {
             am.abandonAudioFocus(focusListener);

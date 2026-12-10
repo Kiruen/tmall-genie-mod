@@ -18,9 +18,11 @@ public class LocalControlServer {
     private static ServerSocket serverSocket;
     public static volatile boolean interceptOutputEnabled = true;
     public static volatile long suppressWaftUntil = 0;
+    public static volatile int lastNonZeroVol = 40;
 
     public static boolean shouldSuppressWaft() {
-        return interceptOutputEnabled || System.currentTimeMillis() < suppressWaftUntil;
+        // Only suppress Waft white reply card during an active post-ASR interception window, never during wakeup/listening!
+        return System.currentTimeMillis() < suppressWaftUntil;
     }
 
     public static synchronized void start(final Context ctx) {
@@ -63,15 +65,21 @@ public class LocalControlServer {
                 if (v != null) {
                     int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
                     int target = Math.max(0, Math.min(max, Integer.parseInt(v)));
+                    if (target > 0) {
+                        lastNonZeroVol = target;
+                        try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Throwable ignored) {}
+                    }
                     am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
                 }
                 int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
                 int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
                 respJson = "{\"ok\":true,\"volume\":" + cur + ",\"max\":" + max + "}";
             } else if ("/mute_stock".equals(path)) {
-                // 0ms synchronous stock TTS mute: exclusive focus + hardware mute + vol=0 (no MEDIA_STOP so LX Music stays alive)
-                suppressWaftUntil = System.currentTimeMillis() + 12000L;
+                // 0ms synchronous stock TTS mute with on-device 4.5s auto-release failsafe
+                suppressWaftUntil = System.currentTimeMillis() + 8000L;
                 if (am != null) {
+                    int curVol = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                    if (curVol > 0) lastNonZeroVol = curVol;
                     AudioCommandReceiver.grabExclusiveFocus(am);
                     try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); } catch (Throwable ignored) {}
                     try { am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0); } catch (Throwable ignored) {}
@@ -80,12 +88,14 @@ public class LocalControlServer {
                 home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
                 ctx.startActivity(home);
             } else if ("/unmute_stock".equals(path)) {
+                suppressWaftUntil = 0;
                 if (am != null) {
                     try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Throwable ignored) {}
                     String v = uri.getQueryParameter("vol");
                     if (v != null) {
                         int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
                         int target = Math.max(0, Math.min(max, Integer.parseInt(v)));
+                        if (target > 0) lastNonZeroVol = target;
                         am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
                     }
                     AudioCommandReceiver.releaseFocus(am);
@@ -95,10 +105,12 @@ public class LocalControlServer {
                 String sub = uri.getQueryParameter("subtitle");
                 String vol = uri.getQueryParameter("volume");
                 if (am != null) {
+                    AudioCommandReceiver.releaseFocus(am);
                     try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Throwable ignored) {}
                     if (vol != null) {
                         int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
                         int target = Math.max(0, Math.min(max, Integer.parseInt(vol)));
+                        if (target > 0) lastNonZeroVol = target;
                         am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
                     }
                 }
