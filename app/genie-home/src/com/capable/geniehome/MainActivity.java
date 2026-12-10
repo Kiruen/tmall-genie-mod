@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
     private boolean interceptInput = false;
     private boolean interceptOutput = false;
     private boolean mediaPlaying = false;
+    private long mediaLockUntil = 0;
     private int currentVolPct = 50;
     private String lastChatSig = "";
 
@@ -891,14 +892,16 @@ public class MainActivity extends Activity {
 
                 JSONObject media = m.optJSONObject("media");
                 if (media != null) {
-                    mediaPlaying = media.optBoolean("playing", false);
+                    if (System.currentTimeMillis() > mediaLockUntil) {
+                        mediaPlaying = media.optBoolean("playing", false);
+                        updateMediaButtonUi();
+                    }
                     String title = media.optString("title", "暂无正在播放的媒体");
                     String pkg = media.optString("package", "");
                     if (!title.equals(tvMediaTitle.getText().toString())) {
                         tvMediaTitle.setText(title);
                     }
                     tvMediaPkg.setText("来源: " + (pkg.isEmpty() ? "待机" : pkg));
-                    updateMediaButtonUi();
                 }
             }
 
@@ -1135,6 +1138,7 @@ public class MainActivity extends Activity {
 
     private void togglePlayPause() {
         mediaPlaying = !mediaPlaying;
+        mediaLockUntil = System.currentTimeMillis() + 5000;
         updateMediaButtonUi();
         sendMediaKey(mediaPlaying ? "play" : "pause");
     }

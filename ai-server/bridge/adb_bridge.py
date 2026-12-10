@@ -66,6 +66,10 @@ class GenieBridge:
             "media": {"title": "暂无正在播放的媒体", "package": "", "playing": False},
         }
         self._slow_cache_ts: float = 0.0
+        self._mute_timer: Optional[threading.Timer] = None
+        self._mute_lock = threading.Lock()
+        self._direct_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self._usb_forwarded: bool = False
         self._active_serial: Optional[str] = None
         self._pending_uploads: Dict[str, threading.Event] = {}
         self._upload_paths: Dict[str, Path] = {}
@@ -124,6 +128,12 @@ class GenieBridge:
             if usb:
                 self._active_serial = usb[0]
                 self.connected = True
+                if not self._usb_forwarded:
+                    try:
+                        subprocess.run(["adb", "-s", usb[0], "forward", "tcp:8766", "tcp:8766"], timeout=3, capture_output=True)
+                        self._usb_forwarded = True
+                    except Exception:
+                        pass
                 return True
             res = subprocess.run(
                 ["adb", "connect", cfg_target],
@@ -306,42 +316,61 @@ class GenieBridge:
         return t.strip()
 
     def _speaker_http(self, path_and_query: str, timeout: float = 1.2) -> Optional[Dict[str, Any]]:
-        ip = self.speaker_ip()
+        host = "127.0.0.1" if (self._usb_forwarded and self._active_serial and ":" not in self._active_serial) else self.speaker_ip()
         try:
-            with urllib.request.urlopen(f"http://{ip}:8766{path_and_query}", timeout=timeout) as r:
+            with self._direct_opener.open(f"http://{host}:8766{path_and_query}", timeout=timeout) as r:
                 return _json.loads(r.read().decode("utf-8"))
         except Exception:
             return None
 
     def _mute_stock_tts(self):
-        try:
+        # 0ms non-blocking async mute: uses cached volume (0 extra RTT) + resettable safety timer
+        with self._mute_lock:
             if self.saved_volume is None:
-                v = self.get_volume()
-                self.saved_volume = v if v > 0 else 60
-            # Safety net: never leave speaker volume stuck at 0
-            threading.Timer(4.5, self._restore_volume_if_muted).start()
-            # Fast 3ms LAN HTTP mute + focus grab + bring GenieHome front
-            if self._speaker_http("/mute_stock") is not None:
-                return
-            self.adb(
-                "shell",
-                "am broadcast -a com.capable.geniehome.GRAB_FOCUS -n com.capable.geniehome/.AudioCommandReceiver; "
-                "input keyevent 86; media volume --stream 3 --set 0; "
-                "am start -n com.capable.geniehome/.MainActivity",
-            )
-        except Exception:
-            pass
+                cached_v = int(self._slow_cache.get("volume", 60) or 60)
+                self.saved_volume = cached_v if cached_v > 0 else 60
+            if self._mute_timer is not None:
+                try:
+                    self._mute_timer.cancel()
+                except Exception:
+                    pass
+            self._mute_timer = threading.Timer(6.0, self._restore_volume_if_muted)
+            self._mute_timer.daemon = True
+            self._mute_timer.start()
 
-    def _restore_volume_if_muted(self):
-        if self.saved_volume is not None:
-            vol = self.saved_volume
-            self.saved_volume = None
-            if self._speaker_http(f"/volume?set={vol}") is not None:
-                return
+        def _fire():
             try:
-                self.adb("shell", f"media volume --stream 3 --set {vol}")
+                if self._speaker_http("/mute_stock", timeout=0.8) is not None:
+                    return
+                self.adb(
+                    "shell",
+                    "am broadcast -a com.capable.geniehome.GRAB_FOCUS -n com.capable.geniehome/.AudioCommandReceiver; "
+                    "input keyevent 86; media volume --stream 3 --set 0; "
+                    "am start -n com.capable.geniehome/.MainActivity",
+                )
             except Exception:
                 pass
+
+        threading.Thread(target=_fire, daemon=True).start()
+
+    def _restore_volume_if_muted(self):
+        with self._mute_lock:
+            if self._mute_timer is not None:
+                try:
+                    self._mute_timer.cancel()
+                except Exception:
+                    pass
+                self._mute_timer = None
+            if self.saved_volume is None:
+                return
+            vol = self.saved_volume
+            self.saved_volume = None
+        if self._speaker_http(f"/unmute_stock?vol={vol}", timeout=1.0) is not None:
+            return
+        try:
+            self.adb("shell", f"media volume --stream 3 --set {vol}")
+        except Exception:
+            pass
 
     def get_volume(self) -> int:
         res = self._speaker_http("/ping")
@@ -638,7 +667,17 @@ class GenieBridge:
             return {"ok": False, "error": "invalid media key"}
         disp = dispatch_map.get(key, "")
         self.adb("shell", f"media dispatch {disp} 2>/dev/null || input keyevent {code}")
-        return {"ok": True, "key": key}
+        # Immediately update slow_cache so dashboard polling never bounces the button back!
+        if key == "play":
+            self._slow_cache["media"]["playing"] = True
+        elif key in ("pause", "stop"):
+            self._slow_cache["media"]["playing"] = False
+        elif key == "play_pause":
+            self._slow_cache["media"]["playing"] = not bool(self._slow_cache["media"].get("playing", False))
+        self._slow_cache_ts = 0.0
+        if self._metrics_cache and "media" in self._metrics_cache:
+            self._metrics_cache["media"]["playing"] = self._slow_cache["media"]["playing"]
+        return {"ok": True, "key": key, "playing": self._slow_cache["media"]["playing"]}
 
     def _prune_media(self, pattern: str, keep: int):
         files = sorted(MEDIA_DIR.glob(pattern), key=lambda p: p.stat().st_mtime)

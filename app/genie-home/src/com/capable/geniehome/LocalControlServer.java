@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
 import android.net.Uri;
+import android.view.KeyEvent;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -62,23 +63,41 @@ public class LocalControlServer {
                 int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
                 respJson = "{\"ok\":true,\"volume\":" + cur + ",\"max\":" + max + "}";
             } else if ("/mute_stock".equals(path)) {
-                Intent i = new Intent(ctx, AudioCommandReceiver.class);
-                i.setAction("com.capable.geniehome.GRAB_FOCUS");
-                ctx.sendBroadcast(i);
+                // 0ms synchronous stock TTS/media kill: exclusive focus + hardware mute + vol=0 + MEDIA_STOP
                 if (am != null) {
-                    am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0);
+                    AudioCommandReceiver.grabExclusiveFocus(am);
+                    try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); } catch (Throwable ignored) {}
+                    try { am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0); } catch (Throwable ignored) {}
+                    try {
+                        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_STOP));
+                        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_STOP));
+                    } catch (Throwable ignored) {}
                 }
                 Intent home = new Intent(ctx, MainActivity.class);
                 home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
                 ctx.startActivity(home);
+            } else if ("/unmute_stock".equals(path)) {
+                if (am != null) {
+                    try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Throwable ignored) {}
+                    String v = uri.getQueryParameter("vol");
+                    if (v != null) {
+                        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                        int target = Math.max(0, Math.min(max, Integer.parseInt(v)));
+                        am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
+                    }
+                    AudioCommandReceiver.releaseFocus(am);
+                }
             } else if ("/play".equals(path)) {
                 String url = uri.getQueryParameter("url");
                 String sub = uri.getQueryParameter("subtitle");
                 String vol = uri.getQueryParameter("volume");
-                if (vol != null && am != null) {
-                    int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-                    int target = Math.max(0, Math.min(max, Integer.parseInt(vol)));
-                    am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
+                if (am != null) {
+                    try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Throwable ignored) {}
+                    if (vol != null) {
+                        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                        int target = Math.max(0, Math.min(max, Integer.parseInt(vol)));
+                        am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
+                    }
                 }
                 Intent i = new Intent(ctx, AudioCommandReceiver.class);
                 i.setAction("com.capable.geniehome.PLAY_AUDIO");

@@ -23,6 +23,20 @@ public class AudioCommandReceiver extends BroadcastReceiver {
     private static MediaPlayer player;
     private static final AudioManager.OnAudioFocusChangeListener focusListener = focusChange -> {};
 
+    public static void grabExclusiveFocus(AudioManager am) {
+        if (am == null) return;
+        try {
+            am.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE);
+        } catch (Throwable ignored) {}
+    }
+
+    public static void releaseFocus(AudioManager am) {
+        if (am == null) return;
+        try {
+            am.abandonAudioFocus(focusListener);
+        } catch (Throwable ignored) {}
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
@@ -41,12 +55,7 @@ public class AudioCommandReceiver extends BroadcastReceiver {
         }
 
         if ("com.capable.geniehome.GRAB_FOCUS".equals(action)) {
-            if (am != null) {
-                am.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
-                new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                    try { am.abandonAudioFocus(focusListener); } catch (Exception ignored) {}
-                }, 350);
-            }
+            grabExclusiveFocus(am);
             return;
         }
 
